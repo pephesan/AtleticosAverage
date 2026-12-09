@@ -167,6 +167,113 @@ export async function deletePlayer(id: number) {
   if (error) throw error;
 }
 
+export type NewPlayer = { name: string; number: number; position: string };
+
+const EMPTY_PLAYER_STATS = {
+  games_played: 0,
+  at_bats: 0,
+  hits: 0,
+  doubles: 0,
+  triples: 0,
+  home_runs: 0,
+  rbi: 0,
+  walks: 0,
+  strikeouts: 0,
+  stolen_bases: 0,
+  batting_average: 0,
+  on_base_percentage: 0,
+  slugging_percentage: 0,
+};
+
+// Agrega uno o varios jugadores y crea sus estadísticas iniciales en 0
+export async function addPlayers(players: NewPlayer[]) {
+  const { data, error } = await supabase
+    .from('players')
+    .insert(players)
+    .select();
+
+  if (error) throw error;
+
+  const { error: statsError } = await supabase
+    .from('player_stats')
+    .insert(data.map((player) => ({ player_id: player.id, ...EMPTY_PLAYER_STATS })));
+
+  if (statsError) throw statsError;
+  return data;
+}
+
+export type PlayerDependency = 'turnos al bat' | 'alineaciones' | 'pagos' | 'sustituciones';
+
+// Revisa qué jugadores tienen historial (turnos, alineaciones, pagos o sustituciones).
+// Ese historial impide borrarlos sin perder datos de juegos y finanzas.
+export async function getPlayerDependencies(ids: number[]) {
+  const deps = new Map<number, Set<PlayerDependency>>();
+  const mark = (id: number | null, dep: PlayerDependency) => {
+    if (id == null || !ids.includes(id)) return;
+    if (!deps.has(id)) deps.set(id, new Set());
+    deps.get(id)!.add(dep);
+  };
+
+  const [atBats, lineups, payments, subs] = await Promise.all([
+    supabase.from('at_bats').select('player_id').in('player_id', ids),
+    supabase.from('game_lineups').select('player_id').in('player_id', ids),
+    supabase.from('payments').select('player_id').in('player_id', ids),
+    supabase
+      .from('player_substitutions')
+      .select('player_out_id, player_in_id')
+      .or(`player_out_id.in.(${ids.join(',')}),player_in_id.in.(${ids.join(',')})`),
+  ]);
+
+  for (const result of [atBats, lineups, payments, subs]) {
+    if (result.error) throw result.error;
+  }
+  atBats.data?.forEach((r) => mark(r.player_id, 'turnos al bat'));
+  lineups.data?.forEach((r) => mark(r.player_id, 'alineaciones'));
+  payments.data?.forEach((r) => mark(r.player_id, 'pagos'));
+  subs.data?.forEach((r) => {
+    mark(r.player_out_id, 'sustituciones');
+    mark(r.player_in_id, 'sustituciones');
+  });
+
+  return new Map([...deps].map(([id, set]) => [id, [...set]]));
+}
+
+// Elimina jugadores y sus estadísticas.
+// - Por defecto, los que tienen historial no se tocan y se devuelven en `blocked`.
+// - Con `includeHistory`, primero borra su historial (sustituciones, turnos al bat,
+//   alineaciones y pagos) y luego al jugador: borrón y cuenta nueva, irreversible.
+export async function deletePlayers(ids: number[], options: { includeHistory?: boolean } = {}) {
+  if (ids.length === 0) return { deleted: [] as number[], blocked: new Map<number, PlayerDependency[]>() };
+
+  if (options.includeHistory) {
+    const idList = ids.join(',');
+    const steps = [
+      () => supabase.from('player_substitutions').delete().or(`player_out_id.in.(${idList}),player_in_id.in.(${idList})`),
+      () => supabase.from('at_bats').delete().in('player_id', ids),
+      () => supabase.from('game_lineups').delete().in('player_id', ids),
+      () => supabase.from('payments').delete().in('player_id', ids),
+    ];
+    // En orden: las sustituciones pueden apuntar a turnos y alineaciones
+    for (const step of steps) {
+      const { error } = await step();
+      if (error) throw error;
+    }
+  }
+
+  const blocked = options.includeHistory ? new Map<number, PlayerDependency[]>() : await getPlayerDependencies(ids);
+  const deletable = ids.filter((id) => !blocked.has(id));
+
+  if (deletable.length > 0) {
+    const { error: statsError } = await supabase.from('player_stats').delete().in('player_id', deletable);
+    if (statsError) throw statsError;
+
+    const { error } = await supabase.from('players').delete().in('id', deletable);
+    if (error) throw error;
+  }
+
+  return { deleted: deletable, blocked };
+}
+
 // ===== PLAYER STATS =====
 export async function addPlayerStats(stats: {
   player_id: number;
