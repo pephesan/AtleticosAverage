@@ -224,7 +224,7 @@ export function EditStatsDialog({ player, stats }: { player: PlayerDB; stats: Pl
           </div>
 
           {/* Preview de métricas calculadas */}
-          <div className="bg-slate-100 dark:bg-slate-800 rounded-lg p-4">
+          <div className="bg-muted rounded-lg p-4">
             <p className="text-sm font-semibold mb-2">Vista previa de métricas:</p>
             <div className="grid grid-cols-3 gap-4 text-center">
               <div>

@@ -62,9 +62,9 @@ export function ScorecardView({ gameId }: ScorecardViewProps) {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-gradient-to-br from-slate-50 via-blue-50 to-cyan-50 dark:from-slate-950 dark:via-blue-950 dark:to-cyan-950 flex items-center justify-center">
+      <div className="min-h-screen flex items-center justify-center">
         <div className="text-center">
-          <div className="w-16 h-16 border-4 border-blue-500 border-t-transparent rounded-full animate-spin mx-auto mb-4"></div>
+          <div className="w-16 h-16 border-4 border-primary border-t-transparent rounded-full animate-spin mx-auto mb-4"></div>
           <p className="text-muted-foreground">Cargando scorecard...</p>
         </div>
       </div>
@@ -80,7 +80,7 @@ export function ScorecardView({ gameId }: ScorecardViewProps) {
   }
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-slate-50 via-blue-50 to-cyan-50 dark:from-slate-950 dark:via-blue-950 dark:to-cyan-950">
+    <div className="min-h-screen">
       <div className="container mx-auto px-4 py-6 space-y-6">
         
         {/* Header */}
@@ -93,11 +93,11 @@ export function ScorecardView({ gameId }: ScorecardViewProps) {
               </Button>
             </Link>
             <div className="flex items-center gap-3">
-              <div className="p-3 rounded-2xl bg-gradient-to-br from-green-500 to-emerald-500">
+              <div className="p-3 rounded-2xl bg-field text-field-foreground">
                 <Users className="w-6 h-6 text-white" />
               </div>
               <div>
-                <h1 className="text-3xl font-black bg-gradient-to-r from-blue-600 via-cyan-500 to-teal-500 bg-clip-text text-transparent">
+                <h1 className="text-3xl font-black uppercase text-foreground">
                   Scorecard
                 </h1>
                 <p className="text-muted-foreground">

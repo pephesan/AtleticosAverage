@@ -50,7 +50,7 @@ export function DeleteConceptButton({ conceptId, conceptName, paymentsCount }: D
       disabled={loading}
       variant="ghost"
       size="icon"
-      className="text-red-500 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-950/20"
+      className="text-loss hover:text-loss hover:bg-loss/10"
       title="Eliminar concepto"
     >
       {loading ? (

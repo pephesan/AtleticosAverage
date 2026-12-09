@@ -6,7 +6,7 @@ import { useTheme } from 'next-themes';
 import { Button } from '@/components/ui/button';
 import { useEffect, useState } from 'react';
 
-export function ThemeToggle() {
+export function ThemeToggle({ className }: { className?: string }) {
   const { theme, setTheme } = useTheme();
   const [mounted, setMounted] = useState(false);
 
@@ -17,7 +17,7 @@ export function ThemeToggle() {
 
   if (!mounted) {
     return (
-      <Button variant="ghost" size="icon">
+      <Button variant="ghost" size="icon" className={className}>
         <Sun className="h-5 w-5" />
       </Button>
     );
@@ -27,6 +27,7 @@ export function ThemeToggle() {
     <Button
       variant="ghost"
       size="icon"
+      className={className}
       onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
     >
       {theme === 'dark' ? (
@@ -34,7 +35,7 @@ export function ThemeToggle() {
       ) : (
         <Moon className="h-5 w-5 transition-all" />
       )}
-      <span className="sr-only">Toggle theme</span>
+      <span className="sr-only">Cambiar tema</span>
     </Button>
   );
 }

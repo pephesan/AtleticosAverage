@@ -12,35 +12,35 @@ export default function AdminPage() {
       description: 'Agregar, editar o eliminar jugadores del roster',
       icon: Users,
       href: '/admin/players',
-      gradient: 'from-blue-500 to-cyan-500',
+      tone: 'bg-leather text-leather-foreground',
     },
     {
       title: 'Gestión de Juegos',
       description: 'Registrar resultados y programar nuevos juegos',
       icon: Calendar,
       href: '/admin/games',
-      gradient: 'from-green-500 to-emerald-500',
+      tone: 'bg-field text-field-foreground',
     },
     {
       title: 'Actualizar Estadísticas',
       description: 'Modificar estadísticas de jugadores',
       icon: BarChart3,
       href: '/admin/stats',
-      gradient: 'from-purple-500 to-pink-500',
+      tone: 'bg-clay text-clay-foreground',
     },
   ];
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-slate-50 via-blue-50 to-cyan-50 dark:from-slate-950 dark:via-blue-950 dark:to-cyan-950">
+    <div className="min-h-screen">
       <div className="container mx-auto px-4 py-8 space-y-8">
         
         {/* Header */}
         <div className="mb-4">
           <div className="flex items-center gap-3 mb-2">
-            <div className="p-3 rounded-2xl bg-gradient-to-br from-blue-500 to-cyan-500">
+            <div className="p-3 rounded-2xl bg-leather text-leather-foreground">
               <Settings className="w-8 h-8 text-white" />
             </div>
-            <h1 className="text-4xl md:text-5xl font-black bg-gradient-to-r from-blue-600 via-cyan-500 to-teal-500 bg-clip-text text-transparent">
+            <h1 className="text-4xl md:text-5xl font-black uppercase text-foreground">
               Panel Administrativo
             </h1>
           </div>
@@ -50,10 +50,10 @@ export default function AdminPage() {
         </div>
 
         {/* Warning Banner */}
-        <Card className="border-0 shadow-xl bg-gradient-to-r from-yellow-500/10 to-orange-500/10 dark:from-yellow-500/20 dark:to-orange-500/20 backdrop-blur-xl">
+        <Card className="border-0 shadow-xl bg-card border-2 backdrop-blur-xl">
           <CardContent className="pt-6">
             <div className="flex items-start gap-4">
-              <div className="p-3 rounded-2xl bg-yellow-500 text-white">
+              <div className="p-3 rounded-2xl bg-gold text-gold-foreground">
                 <span className="text-2xl">⚠️</span>
               </div>
               <div className="flex-1">
@@ -73,13 +73,12 @@ export default function AdminPage() {
             return (
               <Link key={section.href} href={section.href} className="group">
                 <div className="relative">
-                  <div className={`absolute inset-0 bg-gradient-to-r ${section.gradient} opacity-20 rounded-2xl blur-xl group-hover:blur-2xl transition-all`} />
-                  <Card className="relative border-0 shadow-xl hover:shadow-2xl transition-all group-hover:scale-105 h-full bg-white/80 dark:bg-slate-900/80 backdrop-blur-xl">
+                  <Card className="relative border-0 shadow-xl hover:shadow-2xl transition-all group-hover:scale-105 h-full bg-card backdrop-blur-xl">
                     <CardHeader>
-                      <div className={`w-16 h-16 rounded-2xl bg-gradient-to-br ${section.gradient} flex items-center justify-center mb-4 group-hover:scale-110 transition-transform`}>
+                      <div className={`w-16 h-16 rounded-full ring-4 ring-chalk ${section.tone} flex items-center justify-center mb-4 group-hover:scale-110 transition-transform`}>
                         <Icon className="w-8 h-8 text-white" />
                       </div>
-                      <CardTitle className="text-2xl group-hover:text-blue-600 transition-colors">
+                      <CardTitle className="text-2xl group-hover:text-primary transition-colors">
                         {section.title}
                       </CardTitle>
                       <CardDescription className="text-base">
@@ -87,7 +86,7 @@ export default function AdminPage() {
                       </CardDescription>
                     </CardHeader>
                     <CardContent>
-                      <Button className="w-full bg-gradient-to-r from-blue-500 to-cyan-500 hover:from-blue-600 hover:to-cyan-600 text-white border-0">
+                      <Button className="w-full font-display uppercase tracking-wider text-white border-0">
                         Administrar →
                       </Button>
                     </CardContent>
@@ -100,7 +99,7 @@ export default function AdminPage() {
 
         {/* Quick Stats */}
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-          <Card className="relative overflow-hidden border-0 shadow-xl bg-gradient-to-br from-blue-500 to-indigo-600 text-white hover:scale-105 transition-transform duration-300">
+          <Card className="relative overflow-hidden border-4 border-leather shadow-lg scoreboard-panel hover:scale-105 transition-transform duration-300">
             <div className="absolute top-0 right-0 w-32 h-32 bg-white/10 rounded-full -mr-16 -mt-16" />
             <CardHeader className="relative z-10">
               <div className="flex items-center justify-between">
@@ -110,13 +109,13 @@ export default function AdminPage() {
                 </Badge>
               </div>
               <CardTitle className="text-5xl font-black mt-4">5</CardTitle>
-              <CardDescription className="text-blue-100 text-base font-medium">
+              <CardDescription className="text-scoreboard-muted text-base font-medium">
                 Total Jugadores
               </CardDescription>
             </CardHeader>
           </Card>
 
-          <Card className="relative overflow-hidden border-0 shadow-xl bg-gradient-to-br from-green-500 to-emerald-600 text-white hover:scale-105 transition-transform duration-300">
+          <Card className="relative overflow-hidden border-4 border-leather shadow-lg scoreboard-panel hover:scale-105 transition-transform duration-300">
             <div className="absolute top-0 right-0 w-32 h-32 bg-white/10 rounded-full -mr-16 -mt-16" />
             <CardHeader className="relative z-10">
               <div className="flex items-center justify-between">
@@ -126,13 +125,13 @@ export default function AdminPage() {
                 </Badge>
               </div>
               <CardTitle className="text-5xl font-black mt-4">10</CardTitle>
-              <CardDescription className="text-green-100 text-base font-medium">
+              <CardDescription className="text-scoreboard-muted text-base font-medium">
                 Juegos Registrados
               </CardDescription>
             </CardHeader>
           </Card>
 
-          <Card className="relative overflow-hidden border-0 shadow-xl bg-gradient-to-br from-orange-500 to-red-600 text-white hover:scale-105 transition-transform duration-300">
+          <Card className="relative overflow-hidden border-4 border-leather shadow-lg scoreboard-panel hover:scale-105 transition-transform duration-300">
             <div className="absolute top-0 right-0 w-32 h-32 bg-white/10 rounded-full -mr-16 -mt-16" />
             <CardHeader className="relative z-10">
               <div className="flex items-center justify-between">
@@ -142,7 +141,7 @@ export default function AdminPage() {
                 </Badge>
               </div>
               <CardTitle className="text-4xl font-black mt-4">Hoy</CardTitle>
-              <CardDescription className="text-orange-100 text-base font-medium">
+              <CardDescription className="text-scoreboard-muted text-base font-medium">
                 Última Actualización
               </CardDescription>
             </CardHeader>
@@ -150,10 +149,10 @@ export default function AdminPage() {
         </div>
 
         {/* Info Card */}
-        <Card className="border-0 shadow-xl bg-white/80 dark:bg-slate-900/80 backdrop-blur-xl">
+        <Card className="border-0 shadow-xl bg-card backdrop-blur-xl">
           <CardHeader>
             <div className="flex items-center gap-3">
-              <div className="p-3 rounded-2xl bg-gradient-to-br from-blue-500 to-cyan-500">
+              <div className="p-3 rounded-2xl bg-leather text-leather-foreground">
                 <TrendingUp className="w-6 h-6 text-white" />
               </div>
               <CardTitle className="text-2xl">Consejos y Mejores Prácticas</CardTitle>
@@ -161,7 +160,7 @@ export default function AdminPage() {
           </CardHeader>
           <CardContent>
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-              <div className="p-4 rounded-xl bg-blue-500/10 dark:bg-blue-500/20 border border-blue-200 dark:border-blue-800">
+              <div className="p-4 rounded-xl bg-primary/10 border border-primary/30">
                 <div className="flex items-start gap-3">
                   <span className="text-2xl">📊</span>
                   <div>
@@ -173,7 +172,7 @@ export default function AdminPage() {
                 </div>
               </div>
               
-              <div className="p-4 rounded-xl bg-green-500/10 dark:bg-green-500/20 border border-green-200 dark:border-green-800">
+              <div className="p-4 rounded-xl bg-win/10 border border-win/30">
                 <div className="flex items-start gap-3">
                   <span className="text-2xl">👕</span>
                   <div>
@@ -185,7 +184,7 @@ export default function AdminPage() {
                 </div>
               </div>
               
-              <div className="p-4 rounded-xl bg-purple-500/10 dark:bg-purple-500/20 border border-purple-200 dark:border-purple-800">
+              <div className="p-4 rounded-xl bg-leather/10 border border-leather/30">
                 <div className="flex items-start gap-3">
                   <span className="text-2xl">💾</span>
                   <div>

@@ -67,7 +67,7 @@ export function SubstitutionDialog({
         <CardHeader>
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">
-              <RefreshCw className="w-5 h-5 text-blue-500" />
+              <RefreshCw className="w-5 h-5 text-primary" />
               <CardTitle>Registrar Cambio</CardTitle>
             </div>
             <Button variant="ghost" size="icon" onClick={onClose}>
@@ -138,7 +138,7 @@ export function SubstitutionDialog({
             <Button
               onClick={handleSubmit}
               disabled={loading}
-              className="flex-1 bg-gradient-to-r from-blue-500 to-cyan-500"
+              className="flex-1 font-display uppercase tracking-wider"
             >
               {loading ? 'Registrando...' : 'Registrar Cambio'}
             </Button>

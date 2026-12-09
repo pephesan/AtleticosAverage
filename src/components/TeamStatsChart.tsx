@@ -37,10 +37,10 @@ export function TeamStatsChart({ playerStats, players }: { playerStats: any[]; p
     <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
       
       {/* Bar Chart */}
-      <Card className="border-0 shadow-xl bg-white/80 dark:bg-slate-900/80 backdrop-blur-xl">
+      <Card className="border-0 shadow-xl bg-card backdrop-blur-xl">
         <CardHeader>
           <div className="flex items-center gap-3">
-            <div className="p-3 rounded-xl bg-gradient-to-br from-blue-500 to-cyan-500">
+            <div className="p-3 rounded-xl bg-leather text-leather-foreground">
               <TrendingUp className="w-5 h-5 text-white" />
             </div>
             <div>
@@ -70,10 +70,10 @@ export function TeamStatsChart({ playerStats, players }: { playerStats: any[]; p
       </Card>
 
       {/* Pie Chart */}
-      <Card className="border-0 shadow-xl bg-white/80 dark:bg-slate-900/80 backdrop-blur-xl">
+      <Card className="border-0 shadow-xl bg-card backdrop-blur-xl">
         <CardHeader>
           <div className="flex items-center gap-3">
-            <div className="p-3 rounded-xl bg-gradient-to-br from-purple-500 to-pink-500">
+            <div className="p-3 rounded-xl bg-clay text-clay-foreground">
               <TrendingUp className="w-5 h-5 text-white" />
             </div>
             <div>

@@ -45,7 +45,7 @@ export function LoginForm() {
   };
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-slate-50 via-blue-50 to-cyan-50 dark:from-slate-950 dark:via-blue-950 dark:to-cyan-950 flex items-center justify-center p-4">
+    <div className="min-h-screen flex items-center justify-center p-4">
       <div className="w-full max-w-md">
         
         {/* Botón volver */}
@@ -59,18 +59,18 @@ export function LoginForm() {
         {/* Logo y título */}
         <div className="text-center mb-8">
           <div className="flex justify-center mb-4">
-            <div className="p-4 rounded-2xl bg-gradient-to-br from-blue-500 to-cyan-500">
+            <div className="p-4 rounded-2xl bg-leather text-leather-foreground">
               <Lock className="w-12 h-12 text-white" />
             </div>
           </div>
-          <h1 className="text-4xl font-black bg-gradient-to-r from-blue-600 via-cyan-500 to-teal-500 bg-clip-text text-transparent mb-2">
+          <h1 className="text-4xl font-black uppercase text-foreground mb-2">
             Acceso Administrativo
           </h1>
           <p className="text-muted-foreground">Se requiere contraseña para continuar</p>
         </div>
 
         {/* Card de Login */}
-        <Card className="border-0 shadow-2xl bg-white/80 dark:bg-slate-900/80 backdrop-blur-xl">
+        <Card className="border-0 shadow-2xl bg-card backdrop-blur-xl">
           <CardHeader className="text-center">
             <CardTitle className="text-2xl">Panel de Administración</CardTitle>
             <CardDescription>
@@ -94,14 +94,14 @@ export function LoginForm() {
               </div>
 
               {error && (
-                <div className="p-3 rounded-lg bg-red-500/10 border border-red-500/20 text-red-700 dark:text-red-400 text-sm text-center">
+                <div className="p-3 rounded-lg bg-loss/10 border border-loss/20 text-loss text-sm text-center">
                   ❌ {error}
                 </div>
               )}
 
               <Button
                 type="submit"
-                className="w-full h-12 text-lg bg-gradient-to-r from-blue-500 to-cyan-500 hover:from-blue-600 hover:to-cyan-600"
+                className="w-full h-12 text-lg font-display uppercase tracking-wider"
                 disabled={loading || !password}
               >
                 {loading ? 'Verificando...' : 'Ingresar'}

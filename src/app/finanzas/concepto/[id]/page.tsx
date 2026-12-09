@@ -76,7 +76,7 @@ export default async function ConceptoDetallePage({
   const percentage = concept.total_amount > 0 ? (totalPaid / concept.total_amount) * 100 : 0;
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-slate-50 via-blue-50 to-cyan-50 dark:from-slate-950 dark:via-blue-950 dark:to-cyan-950">
+    <div className="min-h-screen">
       <div className="container mx-auto px-4 py-8 space-y-8">
         
         <div className="flex items-center justify-between">
@@ -102,11 +102,11 @@ export default async function ConceptoDetallePage({
         </div>
 
         {/* Header del Concepto */}
-        <Card className="border-0 shadow-xl bg-white/80 dark:bg-slate-900/80 backdrop-blur-xl">
+        <Card className="border-0 shadow-xl bg-card backdrop-blur-xl">
           <CardHeader>
             <div className="flex items-start justify-between">
               <div>
-                <CardTitle className="text-3xl font-black bg-gradient-to-r from-blue-600 via-cyan-500 to-teal-500 bg-clip-text text-transparent">
+                <CardTitle className="text-3xl font-black uppercase text-foreground">
                   {concept.name}
                 </CardTitle>
                 {concept.description && (
@@ -120,27 +120,27 @@ export default async function ConceptoDetallePage({
           </CardHeader>
           <CardContent>
             <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6">
-              <div className="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/50">
+              <div className="p-4 rounded-xl bg-muted">
                 <p className="text-sm text-muted-foreground mb-1">Monto Total</p>
-                <p className="text-3xl font-black text-blue-600 dark:text-blue-400">
+                <p className="text-3xl font-black text-primary">
                   ${concept.total_amount.toLocaleString()}
                 </p>
               </div>
-              <div className="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/50">
+              <div className="p-4 rounded-xl bg-muted">
                 <p className="text-sm text-muted-foreground mb-1">Por Jugador</p>
-                <p className="text-3xl font-black text-blue-600 dark:text-blue-400">
+                <p className="text-3xl font-black text-primary">
                   ${concept.amount_per_player.toLocaleString()}
                 </p>
               </div>
-              <div className="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/50">
+              <div className="p-4 rounded-xl bg-muted">
                 <p className="text-sm text-muted-foreground mb-1">Recaudado</p>
-                <p className="text-3xl font-black text-green-600 dark:text-green-400">
+                <p className="text-3xl font-black text-win">
                   ${totalPaid.toLocaleString()}
                 </p>
               </div>
-              <div className="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/50">
+              <div className="p-4 rounded-xl bg-muted">
                 <p className="text-sm text-muted-foreground mb-1">Pendiente</p>
-                <p className="text-3xl font-black text-orange-600 dark:text-orange-400">
+                <p className="text-3xl font-black text-clay">
                   ${(concept.total_amount - totalPaid).toLocaleString()}
                 </p>
               </div>
@@ -152,9 +152,9 @@ export default async function ConceptoDetallePage({
                 <span className="font-medium">Progreso de Recaudación</span>
                 <span className="font-bold">{percentage.toFixed(1)}%</span>
               </div>
-              <div className="w-full bg-slate-200 dark:bg-slate-700 rounded-full h-3 overflow-hidden">
+              <div className="w-full bg-muted rounded-full h-3 overflow-hidden">
                 <div
-                  className="bg-gradient-to-r from-green-500 to-emerald-500 h-3 rounded-full transition-all duration-500"
+                  className="bg-field text-field-foreground h-3 rounded-full transition-all duration-500"
                   style={{ width: `${Math.min(percentage, 100)}%` }}
                 />
               </div>
@@ -162,16 +162,16 @@ export default async function ConceptoDetallePage({
 
             {/* Resumen de estado */}
             <div className="flex gap-4 mt-6">
-              <Badge variant="default" className="bg-green-500 text-white">
+              <Badge variant="default" className="bg-win text-win-foreground">
                 ✓ {playersComplete} Completos
               </Badge>
               {playersPartial > 0 && (
-                <Badge variant="default" className="bg-yellow-500 text-white">
+                <Badge variant="default" className="bg-gold text-gold-foreground">
                   ⚠ {playersPartial} Parciales
                 </Badge>
               )}
               {playersPending > 0 && (
-                <Badge variant="default" className="bg-orange-500 text-white">
+                <Badge variant="default" className="bg-clay text-clay-foreground">
                   ⏳ {playersPending} Pendientes
                 </Badge>
               )}
@@ -186,7 +186,7 @@ export default async function ConceptoDetallePage({
         </Card>
 
         {/* Lista de Jugadores con sus Pagos */}
-        <Card className="border-0 shadow-xl bg-white/80 dark:bg-slate-900/80 backdrop-blur-xl">
+        <Card className="border-0 shadow-xl bg-card backdrop-blur-xl">
           <CardHeader>
             <CardTitle className="text-2xl">Estado de Pagos por Jugador</CardTitle>
             <CardDescription>Detalle de abonos y saldos pendientes</CardDescription>
@@ -207,7 +207,7 @@ export default async function ConceptoDetallePage({
 
         {/* Botón para registrar pago global */}
         {concept.status === 'active' && (
-          <Button size="lg" className="w-full gap-2 bg-gradient-to-r from-green-500 to-emerald-500 hover:from-green-600 hover:to-emerald-600" asChild>
+          <Button size="lg" className="w-full gap-2 font-display uppercase tracking-wider" asChild>
             <Link href={`/finanzas/registrar-pago?concepto=${conceptId}`}>
               <Plus className="w-5 h-5" />
               Registrar Nuevo Pago

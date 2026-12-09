@@ -28,28 +28,28 @@ export function AtBatButtons({ gameId, playerId, inning, battingOrder, onClose, 
 
   const resultTypes = [
     // Hits
-    { value: '1B', label: '1B', description: 'Sencillo', color: 'bg-green-500 hover:bg-green-600' },
-    { value: '2B', label: '2B', description: 'Doble', color: 'bg-green-600 hover:bg-green-700' },
-    { value: '3B', label: '3B', description: 'Triple', color: 'bg-green-700 hover:bg-green-800' },
-    { value: 'HR', label: 'HR', description: 'Home Run', color: 'bg-green-800 hover:bg-green-900' },
+    { value: '1B', label: '1B', description: 'Sencillo', color: 'bg-win hover:bg-win/90' },
+    { value: '2B', label: '2B', description: 'Doble', color: 'bg-win hover:bg-win/90' },
+    { value: '3B', label: '3B', description: 'Triple', color: 'bg-win hover:bg-win/90' },
+    { value: 'HR', label: 'HR', description: 'Home Run', color: 'bg-win hover:bg-win/90' },
     
     // Outs
-    { value: 'K', label: 'K', description: 'Strikeout', color: 'bg-red-500 hover:bg-red-600' },
-    { value: 'F7', label: 'F7', description: 'Fly LF', color: 'bg-slate-500 hover:bg-slate-600' },
-    { value: 'F8', label: 'F8', description: 'Fly CF', color: 'bg-slate-500 hover:bg-slate-600' },
-    { value: 'F9', label: 'F9', description: 'Fly RF', color: 'bg-slate-500 hover:bg-slate-600' },
-    { value: 'G6-3', label: '6-3', description: 'Ground SS-1B', color: 'bg-slate-600 hover:bg-slate-700' },
-    { value: 'G4-3', label: '4-3', description: 'Ground 2B-1B', color: 'bg-slate-600 hover:bg-slate-700' },
-    { value: 'G5-3', label: '5-3', description: 'Ground 3B-1B', color: 'bg-slate-600 hover:bg-slate-700' },
-    { value: 'G1-3', label: '1-3', description: 'Ground P-1B', color: 'bg-slate-600 hover:bg-slate-700' },
+    { value: 'K', label: 'K', description: 'Strikeout', color: 'bg-loss hover:bg-loss/90' },
+    { value: 'F7', label: 'F7', description: 'Fly LF', color: 'bg-muted-foreground/30 hover:bg-muted-foreground/30' },
+    { value: 'F8', label: 'F8', description: 'Fly CF', color: 'bg-muted-foreground/30 hover:bg-muted-foreground/30' },
+    { value: 'F9', label: 'F9', description: 'Fly RF', color: 'bg-muted-foreground/30 hover:bg-muted-foreground/30' },
+    { value: 'G6-3', label: '6-3', description: 'Ground SS-1B', color: 'bg-muted-foreground/30 hover:bg-muted' },
+    { value: 'G4-3', label: '4-3', description: 'Ground 2B-1B', color: 'bg-muted-foreground/30 hover:bg-muted' },
+    { value: 'G5-3', label: '5-3', description: 'Ground 3B-1B', color: 'bg-muted-foreground/30 hover:bg-muted' },
+    { value: 'G1-3', label: '1-3', description: 'Ground P-1B', color: 'bg-muted-foreground/30 hover:bg-muted' },
     
     // Bases por bolas
-    { value: 'BB', label: 'BB', description: 'Base por Bolas', color: 'bg-blue-500 hover:bg-blue-600' },
-    { value: 'HBP', label: 'HBP', description: 'Hit by Pitch', color: 'bg-blue-600 hover:bg-blue-700' },
+    { value: 'BB', label: 'BB', description: 'Base por Bolas', color: 'bg-leather hover:bg-leather/90' },
+    { value: 'HBP', label: 'HBP', description: 'Hit by Pitch', color: 'bg-leather hover:bg-leather/90' },
     
     // Otros
-    { value: 'E', label: 'E', description: 'Error', color: 'bg-orange-500 hover:bg-orange-600' },
-    { value: 'FC', label: 'FC', description: 'Fielder Choice', color: 'bg-yellow-500 hover:bg-yellow-600' },
+    { value: 'E', label: 'E', description: 'Error', color: 'bg-clay hover:bg-clay/90' },
+    { value: 'FC', label: 'FC', description: 'Fielder Choice', color: 'bg-gold hover:bg-gold/90' },
   ];
 
   const handleRecord = async (resultType: string) => {
@@ -107,7 +107,7 @@ export function AtBatButtons({ gameId, playerId, inning, battingOrder, onClose, 
           </div>
 
           {/* Información adicional */}
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 p-4 bg-slate-50 dark:bg-slate-800 rounded-lg">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 p-4 bg-muted rounded-lg">
             
             {/* Runs anotadas */}
             <div>

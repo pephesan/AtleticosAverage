@@ -51,7 +51,7 @@ export function DeletePaymentButton({ paymentId, playerName, amount }: DeletePay
     <AlertDialog>
       <AlertDialogTrigger asChild>
         <Button variant="ghost" size="sm">
-          <Trash2 className="h-4 w-4 text-red-500" />
+          <Trash2 className="h-4 w-4 text-loss" />
         </Button>
       </AlertDialogTrigger>
       <AlertDialogContent>
@@ -64,7 +64,7 @@ export function DeletePaymentButton({ paymentId, playerName, amount }: DeletePay
         </AlertDialogHeader>
         <AlertDialogFooter>
           <AlertDialogCancel>Cancelar</AlertDialogCancel>
-          <AlertDialogAction onClick={handleDelete} disabled={isDeleting} className="bg-red-600 hover:bg-red-700">
+          <AlertDialogAction onClick={handleDelete} disabled={isDeleting} className="bg-loss hover:bg-loss/90">
             {isDeleting ? 'Eliminando...' : 'Eliminar'}
           </AlertDialogAction>
         </AlertDialogFooter>

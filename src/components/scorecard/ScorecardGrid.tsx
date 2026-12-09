@@ -144,7 +144,7 @@ export function ScorecardGrid({
     <div className="space-y-6">
       
       {/* Grid Container */}
-      <Card className="border-0 shadow-xl bg-white/80 dark:bg-slate-900/80 backdrop-blur-xl overflow-hidden">
+      <Card className="border-0 shadow-xl bg-card backdrop-blur-xl overflow-hidden">
         <CardHeader>
           <CardTitle className="text-2xl">Hoja de Anotación</CardTitle>
         </CardHeader>
@@ -152,8 +152,8 @@ export function ScorecardGrid({
           <div className="overflow-x-auto">
             <table className="w-full border-collapse">
               <thead>
-                <tr className="bg-slate-100 dark:bg-slate-800">
-                  <th className="sticky left-0 z-20 bg-slate-100 dark:bg-slate-800 p-3 text-left min-w-[180px] border-r">
+                <tr className="bg-muted">
+                  <th className="sticky left-0 z-20 bg-muted p-3 text-left min-w-[180px] border-r">
                     Jugador
                   </th>
                   <th className="p-3 text-center min-w-[60px] border-r">Pos</th>
@@ -162,7 +162,7 @@ export function ScorecardGrid({
                       {i + 1}
                     </th>
                   ))}
-                  <th className="p-3 text-center min-w-[80px] bg-blue-50 dark:bg-blue-950">
+                  <th className="p-3 text-center min-w-[80px] bg-primary/10">
                     Totales
                   </th>
                 </tr>
@@ -175,11 +175,11 @@ export function ScorecardGrid({
                   return (
                     <Fragment key={`lineup-${item.original.id}`}>
                       {/* Fila del jugador original */}
-                      <tr className="border-b hover:bg-slate-50 dark:hover:bg-slate-800/50">
+                      <tr className="border-b hover:bg-muted">
                         {/* Jugador */}
-                        <td className="sticky left-0 z-10 bg-white dark:bg-slate-900 p-3 border-r">
+                        <td className="sticky left-0 z-10 bg-card p-3 border-r">
                           <div className="flex items-center gap-2">
-                            <div className="w-8 h-8 rounded-full bg-gradient-to-br from-blue-500 to-cyan-500 flex items-center justify-center text-white font-bold text-sm">
+                            <div className="w-8 h-8 rounded-full bg-leather text-leather-foreground flex items-center justify-center font-bold text-sm">
                               {idx + 1}
                             </div>
                             <div className="flex-1 min-w-0">
@@ -189,7 +189,7 @@ export function ScorecardGrid({
                               <Button
                                 variant="ghost"
                                 size="icon"
-                                className="h-7 w-7 text-blue-500 hover:text-blue-600 shrink-0"
+                                className="h-7 w-7 text-primary hover:text-primary shrink-0"
                                 onClick={() => setSubstitutionDialog({
                                   playerOut: item.original.player,
                                   battingOrder: item.original.batting_order,
@@ -218,7 +218,7 @@ export function ScorecardGrid({
                           return (
                             <td 
                               key={inning} 
-                              className={`p-2 border-r cursor-pointer hover:bg-blue-50 dark:hover:bg-blue-950/30 relative ${!isActivePlayer ? 'bg-slate-100 dark:bg-slate-800' : ''}`}
+                              className={`p-2 border-r cursor-pointer hover:bg-primary/10  relative ${!isActivePlayer ? 'bg-muted ' : ''}`}
                               onClick={() => isActivePlayer && handleCellClick(item.original.player_id, inning, item.original.batting_order)}
                             >
                               {isActivePlayer && atBat ? (
@@ -226,19 +226,19 @@ export function ScorecardGrid({
                                   <div className="text-center">
                                     <Badge 
                                       className={`
-                                        ${['1B', '2B', '3B', 'HR'].includes(atBat.result_type) ? 'bg-green-500' : ''}
-                                        ${atBat.result_type === 'K' ? 'bg-red-500' : ''}
-                                        ${atBat.result_type === 'BB' ? 'bg-blue-500' : ''}
-                                        ${['F', 'G', 'L', 'P'].some(t => atBat.result_type.startsWith(t)) ? 'bg-slate-500' : ''}
+                                        ${['1B', '2B', '3B', 'HR'].includes(atBat.result_type) ? 'bg-win' : ''}
+                                        ${atBat.result_type === 'K' ? 'bg-loss' : ''}
+                                        ${atBat.result_type === 'BB' ? 'bg-leather' : ''}
+                                        ${['F', 'G', 'L', 'P'].some(t => atBat.result_type.startsWith(t)) ? 'bg-muted-foreground/30' : ''}
                                       `}
                                     >
                                       {atBat.result_type}
                                     </Badge>
                                     {atBat.stolen_base && (
-                                      <p className="text-xs text-blue-600 dark:text-blue-400 mt-1">SB</p>
+                                      <p className="text-xs text-primary mt-1">SB</p>
                                     )}
                                     {atBat.runs_scored > 0 && (
-                                      <p className="text-xs font-bold text-green-600 dark:text-green-400 mt-1">
+                                      <p className="text-xs font-bold text-win mt-1">
                                         {atBat.runs_scored}R
                                       </p>
                                     )}
@@ -253,13 +253,13 @@ export function ScorecardGrid({
                                         }}
                                         disabled={deleteLoading === atBat.id}
                                       >
-                                        <Trash2 className="h-3 w-3 text-red-500" />
+                                        <Trash2 className="h-3 w-3 text-loss" />
                                       </Button>
                                     )}
                                   </div>
                                 </div>
                               ) : (
-                                <div className="min-h-[60px] flex items-center justify-center text-slate-300 dark:text-slate-700">
+                                <div className="min-h-[60px] flex items-center justify-center text-muted-foreground">
                                   {isActivePlayer && isAuthenticated ? '+' : '—'}
                                 </div>
                               )}
@@ -268,11 +268,11 @@ export function ScorecardGrid({
                         })}
 
                         {/* Totales */}
-                        <td className="p-3 text-center bg-blue-50 dark:bg-blue-950">
+                        <td className="p-3 text-center bg-primary/10">
                           <div className="text-xs space-y-1">
                             <p><span className="font-bold">{originalTotals.hits}</span>/{originalTotals.abs}</p>
-                            <p className="text-green-600 dark:text-green-400">{originalTotals.runs}R</p>
-                            <p className="text-blue-600 dark:text-blue-400">{originalTotals.rbis}RBI</p>
+                            <p className="text-win">{originalTotals.runs}R</p>
+                            <p className="text-leather">{originalTotals.rbis}RBI</p>
                           </div>
                         </td>
                       </tr>
@@ -283,13 +283,13 @@ export function ScorecardGrid({
                         const subTotals = getPlayerTotals(sub.player_in_id);
                         
                         return (
-                          <tr key={`sub-${sub.id}`} className="border-b border-dashed hover:bg-orange-50 dark:hover:bg-orange-950/20 bg-orange-50/30 dark:bg-orange-950/10">
+                          <tr key={`sub-${sub.id}`} className="border-b border-dashed hover:bg-clay/10 bg-clay/10">
                             {/* Jugador sustituto */}
-                            <td className="sticky left-0 z-10 bg-orange-50/50 dark:bg-orange-950/20 p-3 border-r">
+                            <td className="sticky left-0 z-10 bg-clay/10 p-3 border-r">
                               <div className="flex items-center gap-2">
-                                <RefreshCw className="w-6 h-6 text-orange-500 shrink-0" />
+                                <RefreshCw className="w-6 h-6 text-clay shrink-0" />
                                 <div className="flex-1 min-w-0">
-                                  <p className="font-bold text-sm text-orange-600 dark:text-orange-400 truncate">
+                                  <p className="font-bold text-sm text-clay truncate">
                                     #{subPlayer.number} {subPlayer.name}
                                   </p>
                                   <p className="text-xs text-muted-foreground">Entra en inning {sub.inning}</p>
@@ -298,7 +298,7 @@ export function ScorecardGrid({
                                   <Button
                                     variant="ghost"
                                     size="icon"
-                                    className="h-7 w-7 text-red-500 hover:text-red-600 shrink-0"
+                                    className="h-7 w-7 text-loss hover:text-loss shrink-0"
                                     onClick={() => handleDeleteSubstitution(sub.id)}
                                     title="Eliminar cambio"
                                   >
@@ -309,8 +309,8 @@ export function ScorecardGrid({
                             </td>
 
                             {/* Posición */}
-                            <td className="p-3 text-center border-r bg-orange-50/50 dark:bg-orange-950/20">
-                              <Badge variant="outline" className="border-orange-500 text-orange-600 dark:text-orange-400">
+                            <td className="p-3 text-center border-r bg-clay/10">
+                              <Badge variant="outline" className="border-clay text-clay">
                                 {sub.position}
                               </Badge>
                             </td>
@@ -326,7 +326,7 @@ export function ScorecardGrid({
                               return (
                                 <td 
                                   key={inning} 
-                                  className={`p-2 border-r cursor-pointer hover:bg-orange-100 dark:hover:bg-orange-950/40 relative ${!isActiveInning || !isActivePlayer ? 'bg-slate-100 dark:bg-slate-800' : 'bg-orange-50/50 dark:bg-orange-950/20'}`}
+                                  className={`p-2 border-r cursor-pointer hover:bg-clay/10  relative ${!isActiveInning || !isActivePlayer ? 'bg-muted ' : 'bg-clay/10 '}`}
                                   onClick={() => isActiveInning && isActivePlayer && handleCellClick(sub.player_in_id, inning, sub.batting_order)}
                                 >
                                   {isActiveInning && isActivePlayer && atBat ? (
@@ -334,19 +334,19 @@ export function ScorecardGrid({
                                       <div className="text-center">
                                         <Badge 
                                           className={`
-                                            ${['1B', '2B', '3B', 'HR'].includes(atBat.result_type) ? 'bg-green-500' : ''}
-                                            ${atBat.result_type === 'K' ? 'bg-red-500' : ''}
-                                            ${atBat.result_type === 'BB' ? 'bg-blue-500' : ''}
-                                            ${['F', 'G', 'L', 'P'].some(t => atBat.result_type.startsWith(t)) ? 'bg-slate-500' : ''}
+                                            ${['1B', '2B', '3B', 'HR'].includes(atBat.result_type) ? 'bg-win' : ''}
+                                            ${atBat.result_type === 'K' ? 'bg-loss' : ''}
+                                            ${atBat.result_type === 'BB' ? 'bg-leather' : ''}
+                                            ${['F', 'G', 'L', 'P'].some(t => atBat.result_type.startsWith(t)) ? 'bg-muted-foreground/30' : ''}
                                           `}
                                         >
                                           {atBat.result_type}
                                         </Badge>
                                         {atBat.stolen_base && (
-                                          <p className="text-xs text-blue-600 dark:text-blue-400 mt-1">SB</p>
+                                          <p className="text-xs text-primary mt-1">SB</p>
                                         )}
                                         {atBat.runs_scored > 0 && (
-                                          <p className="text-xs font-bold text-green-600 dark:text-green-400 mt-1">
+                                          <p className="text-xs font-bold text-win mt-1">
                                             {atBat.runs_scored}R
                                           </p>
                                         )}
@@ -361,13 +361,13 @@ export function ScorecardGrid({
                                             }}
                                             disabled={deleteLoading === atBat.id}
                                           >
-                                            <Trash2 className="h-3 w-3 text-red-500" />
+                                            <Trash2 className="h-3 w-3 text-loss" />
                                           </Button>
                                         )}
                                       </div>
                                     </div>
                                   ) : (
-                                    <div className="min-h-[60px] flex items-center justify-center text-slate-300 dark:text-slate-700">
+                                    <div className="min-h-[60px] flex items-center justify-center text-muted-foreground">
                                       {isActiveInning && isActivePlayer && isAuthenticated ? '+' : '—'}
                                     </div>
                                   )}
@@ -376,11 +376,11 @@ export function ScorecardGrid({
                             })}
 
                             {/* Totales */}
-                            <td className="p-3 text-center bg-orange-50 dark:bg-orange-950/30">
+                            <td className="p-3 text-center bg-clay/10">
                               <div className="text-xs space-y-1">
                                 <p><span className="font-bold">{subTotals.hits}</span>/{subTotals.abs}</p>
-                                <p className="text-green-600 dark:text-green-400">{subTotals.runs}R</p>
-                                <p className="text-blue-600 dark:text-blue-400">{subTotals.rbis}RBI</p>
+                                <p className="text-win">{subTotals.runs}R</p>
+                                <p className="text-leather">{subTotals.rbis}RBI</p>
                               </div>
                             </td>
                           </tr>
@@ -391,7 +391,7 @@ export function ScorecardGrid({
                 })}
 
                 {/* Fila de totales por inning */}
-                <tr className="bg-blue-50 dark:bg-blue-950 font-bold">
+                <tr className="bg-primary/10 font-bold">
                   <td colSpan={2} className="p-3 border-r">Runs por Inning</td>
                   {Array.from({ length: maxInnings }, (_, i) => (
                     <td key={i + 1} className="p-3 text-center border-r">
