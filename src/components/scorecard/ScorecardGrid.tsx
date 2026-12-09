@@ -1,437 +1,275 @@
 // src/components/scorecard/ScorecardGrid.tsx
+// Hoja completa: una fila por turno en el orden al bat (los cambios van en la misma fila)
+// y un resumen por jugador abajo.
 'use client';
 
-import { useState, Fragment } from 'react';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
-import { AtBatButtons } from './AtBatButtons';
-import { SubstitutionDialog } from './SubstitutionDialog';
-import { Trash2, RefreshCw } from 'lucide-react';
-import { deleteAtBat, deleteSubstitution } from '@/lib/supabase-queries';
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
+import { deleteSubstitution } from '@/lib/supabase-queries';
+import {
+  activePlayerAt,
+  currentInning,
+  describeResult,
+  playerLine,
+  resultTone,
+  runsInInning,
+  sortByEntry,
+  totalRuns,
+  type AtBat,
+  type LineupEntry,
+  type ScorePlayer,
+  type Substitution,
+} from '@/lib/scorecard';
+import { cn } from '@/lib/utils';
+import { ArrowLeftRight, X } from 'lucide-react';
+import { useState } from 'react';
 
-interface ScorecardGridProps {
-  gameId: number;
-  lineup: any[];
-  atBats: any[];
-  substitutions: any[];
-  allPlayers: any[];
-  onUpdate: () => void;
+export function ScorecardGrid({
+  lineup,
+  atBats,
+  substitutions,
+  isAuthenticated,
+  highlight,
+  onPickCell,
+  onEditPlay,
+  onChanged,
+}: {
+  lineup: LineupEntry[];
+  atBats: AtBat[];
+  substitutions: Substitution[];
   isAuthenticated: boolean;
-}
+  highlight?: { inning: number; battingOrder: number };
+  onPickCell: (inning: number, battingOrder: number) => void;
+  onEditPlay: (atBat: AtBat) => void;
+  onChanged: () => Promise<void>;
+}) {
+  const [removingSub, setRemovingSub] = useState<number | null>(null);
+  const lastInningWithData = Math.max(0, ...atBats.map((ab) => ab.inning));
+  const innings = Math.max(9, lastInningWithData, isAuthenticated ? currentInning(atBats) : 0);
+  const ordered = sortByEntry(atBats);
 
-export function ScorecardGrid({ 
-  gameId, 
-  lineup, 
-  atBats, 
-  substitutions, 
-  allPlayers, 
-  onUpdate, 
-  isAuthenticated 
-}: ScorecardGridProps) {
-  const [selectedCell, setSelectedCell] = useState<{ playerId: number; inning: number; battingOrder: number } | null>(null);
-  const [substitutionDialog, setSubstitutionDialog] = useState<{ playerOut: any; battingOrder: number; position: string } | null>(null);
-  const [deleteLoading, setDeleteLoading] = useState<number | null>(null);
-
-  const maxInnings = 9;
-
-  // Construir la estructura expandida del lineup con sustituciones
-  const getExpandedLineup = () => {
-    return lineup.map(lineupPlayer => {
-      const subs = substitutions.filter(s => s.batting_order === lineupPlayer.batting_order);
-      
-      return {
-        original: lineupPlayer,
-        substitutes: subs.sort((a, b) => a.inning - b.inning),
-      };
-    });
-  };
-
-  // Obtener el jugador activo en un inning específico
-  const getActivePlayer = (battingOrder: number, inning: number) => {
-    const subs = substitutions
-      .filter(s => s.batting_order === battingOrder && s.inning <= inning)
-      .sort((a, b) => b.inning - a.inning);
-    
-    if (subs.length > 0) {
-      return subs[0].player_in_id;
-    }
-    
-    const originalPlayer = lineup.find(l => l.batting_order === battingOrder);
-    return originalPlayer?.player_id;
-  };
-
-  // Agrupar at bats por jugador e inning
-  const getAtBatForCell = (playerId: number, inning: number) => {
-    return atBats.find(ab => ab.player_id === playerId && ab.inning === inning);
-  };
-
-  const handleCellClick = (playerId: number, inning: number, battingOrder: number) => {
-    if (!isAuthenticated) return;
-    setSelectedCell({ playerId, inning, battingOrder });
-  };
-
-  const handleDeleteAtBat = async (atBatId: number) => {
-    if (!confirm('¿Eliminar esta anotación?')) return;
-    
-    setDeleteLoading(atBatId);
+  const removeSubstitution = async (sub: Substitution) => {
+    if (!confirm(`¿Quitar el cambio de #${sub.player_in.number} ${sub.player_in.name}?`)) return;
+    setRemovingSub(sub.id);
     try {
-      await deleteAtBat(atBatId);
-      onUpdate();
+      await deleteSubstitution(sub.id);
+      await onChanged();
     } catch (error) {
-      console.error('Error deleting at bat:', error);
-      alert('Error al eliminar');
+      console.error('Error eliminando cambio:', error);
+      alert('No se pudo quitar el cambio');
     } finally {
-      setDeleteLoading(null);
+      setRemovingSub(null);
     }
   };
 
-  const handleDeleteSubstitution = async (subId: number) => {
-    if (!confirm('¿Eliminar esta sustitución?')) return;
-    
-    try {
-      await deleteSubstitution(subId);
-      onUpdate();
-    } catch (error) {
-      console.error('Error deleting substitution:', error);
-      alert('Error al eliminar la sustitución');
-    }
-  };
-
-  const handleAtBatRecorded = () => {
-    setSelectedCell(null);
-    onUpdate();
-  };
-
-  const handleSubstitutionRecorded = () => {
-    setSubstitutionDialog(null);
-    onUpdate();
-  };
-
-  // Calcular totales por jugador
-  const getPlayerTotals = (playerId: number) => {
-    const playerAtBats = atBats.filter(ab => ab.player_id === playerId);
-    const hits = playerAtBats.filter(ab => ['1B', '2B', '3B', 'HR'].includes(ab.result_type)).length;
-    const abs = playerAtBats.filter(ab => !['BB', 'HBP'].includes(ab.result_type)).length;
-    const runs = playerAtBats.reduce((sum, ab) => sum + (ab.runs_scored || 0), 0);
-    const rbis = playerAtBats.reduce((sum, ab) => sum + (ab.rbis || 0), 0);
-    
-    return { hits, abs, runs, rbis };
-  };
-
-  // Calcular runs por inning
-  const getInningRuns = (inning: number) => {
-    return atBats
-      .filter(ab => ab.inning === inning)
-      .reduce((sum, ab) => sum + (ab.runs_scored || 0), 0);
-  };
-
-  // Obtener jugadores disponibles para sustitución (los que no están en el lineup actual)
-  const getAvailablePlayersForSubstitution = (battingOrder: number) => {
-    const lineupPlayerIds = lineup.map(l => l.player_id);
-    const subsPlayerIds = substitutions
-      .filter(s => s.batting_order !== battingOrder)
-      .map(s => s.player_in_id);
-    
-    const usedPlayerIds = [...lineupPlayerIds, ...subsPlayerIds];
-    
-    return allPlayers.filter(p => !usedPlayerIds.includes(p.id));
-  };
-
-  const expandedLineup = getExpandedLineup();
+  // Todos los que jugaron, en orden de aparición, para el resumen
+  const appeared: { player: ScorePlayer; position: string; battingOrder: number; isSub: boolean }[] = [];
+  lineup.forEach((l) => {
+    appeared.push({ player: l.player, position: l.position, battingOrder: l.batting_order, isSub: false });
+    substitutions
+      .filter((s) => s.batting_order === l.batting_order)
+      .sort((a, b) => a.inning - b.inning)
+      .forEach((s) => appeared.push({ player: s.player_in, position: s.position, battingOrder: s.batting_order, isSub: true }));
+  });
 
   return (
     <div className="space-y-6">
-      
-      {/* Grid Container */}
-      <Card className="border-0 shadow-xl bg-card backdrop-blur-xl overflow-hidden">
+      <Card className="overflow-hidden shadow-md">
         <CardHeader>
-          <CardTitle className="text-2xl">Hoja de Anotación</CardTitle>
+          <CardTitle className="text-2xl uppercase">Hoja de anotación</CardTitle>
+          <CardDescription>
+            {isAuthenticated
+              ? 'Toca una jugada para corregirla, o una casilla vacía para anotar ahí.'
+              : 'Resumen de cada turno al bat por inning.'}
+          </CardDescription>
         </CardHeader>
         <CardContent className="p-0">
           <div className="overflow-x-auto">
-            <table className="w-full border-collapse">
+            <table className="w-full border-collapse text-sm">
               <thead>
                 <tr className="bg-muted">
-                  <th className="sticky left-0 z-20 bg-muted p-3 text-left min-w-[180px] border-r">
-                    Jugador
+                  <th className="sticky left-0 z-20 min-w-[200px] border-r bg-muted p-2 text-left font-display uppercase tracking-wider">
+                    Bateador
                   </th>
-                  <th className="p-3 text-center min-w-[60px] border-r">Pos</th>
-                  {Array.from({ length: maxInnings }, (_, i) => (
-                    <th key={i + 1} className="p-3 text-center min-w-[80px] border-r">
+                  {Array.from({ length: innings }, (_, i) => (
+                    <th key={i} className="min-w-[64px] border-r p-2 text-center font-scoreboard">
                       {i + 1}
                     </th>
                   ))}
-                  <th className="p-3 text-center min-w-[80px] bg-primary/10">
-                    Totales
-                  </th>
+                  <th className="min-w-[64px] p-2 text-center font-display uppercase">H-VB</th>
                 </tr>
               </thead>
               <tbody>
-                {expandedLineup.map((item, idx) => {
-                  const originalPlayer = item.original.player;
-                  const originalTotals = getPlayerTotals(item.original.player_id);
-                  
+                {lineup.map((slot) => {
+                  const subs = substitutions
+                    .filter((s) => s.batting_order === slot.batting_order)
+                    .sort((a, b) => a.inning - b.inning);
+                  const slotAtBats = atBats.filter((ab) => ab.batting_order === slot.batting_order);
+                  const hits = slotAtBats.filter((ab) => ['1B', '2B', '3B', 'HR'].includes(ab.result_type)).length;
+                  const abs = slotAtBats.filter((ab) => !['BB', 'HBP', 'SAC'].includes(ab.result_type)).length;
+
                   return (
-                    <Fragment key={`lineup-${item.original.id}`}>
-                      {/* Fila del jugador original */}
-                      <tr className="border-b hover:bg-muted">
-                        {/* Jugador */}
-                        <td className="sticky left-0 z-10 bg-card p-3 border-r">
-                          <div className="flex items-center gap-2">
-                            <div className="w-8 h-8 rounded-full bg-leather text-leather-foreground flex items-center justify-center font-bold text-sm">
-                              {idx + 1}
-                            </div>
-                            <div className="flex-1 min-w-0">
-                              <p className="font-bold text-sm truncate">#{originalPlayer.number} {originalPlayer.name}</p>
-                            </div>
-                            {isAuthenticated && (
-                              <Button
-                                variant="ghost"
-                                size="icon"
-                                className="h-7 w-7 text-primary hover:text-primary shrink-0"
-                                onClick={() => setSubstitutionDialog({
-                                  playerOut: item.original.player,
-                                  battingOrder: item.original.batting_order,
-                                  position: item.original.position,
-                                })}
-                                title="Hacer cambio"
-                              >
-                                <RefreshCw className="h-4 w-4" />
-                              </Button>
-                            )}
-                          </div>
-                        </td>
-
-                        {/* Posición */}
-                        <td className="p-3 text-center border-r">
-                          <Badge variant="outline">{item.original.position}</Badge>
-                        </td>
-
-                        {/* Innings */}
-                        {Array.from({ length: maxInnings }, (_, i) => {
-                          const inning = i + 1;
-                          const activePlayerId = getActivePlayer(item.original.batting_order, inning);
-                          const isActivePlayer = activePlayerId === item.original.player_id;
-                          const atBat = getAtBatForCell(item.original.player_id, inning);
-
-                          return (
-                            <td 
-                              key={inning} 
-                              className={`p-2 border-r cursor-pointer hover:bg-primary/10  relative ${!isActivePlayer ? 'bg-muted ' : ''}`}
-                              onClick={() => isActivePlayer && handleCellClick(item.original.player_id, inning, item.original.batting_order)}
-                            >
-                              {isActivePlayer && atBat ? (
-                                <div className="flex items-center justify-center gap-1 min-h-[60px]">
-                                  <div className="text-center">
-                                    <Badge 
-                                      className={`
-                                        ${['1B', '2B', '3B', 'HR'].includes(atBat.result_type) ? 'bg-win' : ''}
-                                        ${atBat.result_type === 'K' ? 'bg-loss' : ''}
-                                        ${atBat.result_type === 'BB' ? 'bg-leather' : ''}
-                                        ${['F', 'G', 'L', 'P'].some(t => atBat.result_type.startsWith(t)) ? 'bg-muted-foreground/30' : ''}
-                                      `}
-                                    >
-                                      {atBat.result_type}
-                                    </Badge>
-                                    {atBat.stolen_base && (
-                                      <p className="text-xs text-primary mt-1">SB</p>
-                                    )}
-                                    {atBat.runs_scored > 0 && (
-                                      <p className="text-xs font-bold text-win mt-1">
-                                        {atBat.runs_scored}R
-                                      </p>
-                                    )}
-                                    {isAuthenticated && (
-                                      <Button
-                                        variant="ghost"
-                                        size="icon"
-                                        className="h-6 w-6 absolute top-1 right-1 opacity-0 hover:opacity-100 transition-opacity"
-                                        onClick={(e) => {
-                                          e.stopPropagation();
-                                          handleDeleteAtBat(atBat.id);
-                                        }}
-                                        disabled={deleteLoading === atBat.id}
-                                      >
-                                        <Trash2 className="h-3 w-3 text-loss" />
-                                      </Button>
-                                    )}
-                                  </div>
-                                </div>
-                              ) : (
-                                <div className="min-h-[60px] flex items-center justify-center text-muted-foreground">
-                                  {isActivePlayer && isAuthenticated ? '+' : '—'}
-                                </div>
-                              )}
-                            </td>
-                          );
-                        })}
-
-                        {/* Totales */}
-                        <td className="p-3 text-center bg-primary/10">
-                          <div className="text-xs space-y-1">
-                            <p><span className="font-bold">{originalTotals.hits}</span>/{originalTotals.abs}</p>
-                            <p className="text-win">{originalTotals.runs}R</p>
-                            <p className="text-leather">{originalTotals.rbis}RBI</p>
-                          </div>
-                        </td>
-                      </tr>
-
-                      {/* Filas de sustitutos */}
-                      {item.substitutes.map((sub) => {
-                        const subPlayer = sub.player_in;
-                        const subTotals = getPlayerTotals(sub.player_in_id);
-                        
-                        return (
-                          <tr key={`sub-${sub.id}`} className="border-b border-dashed hover:bg-clay/10 bg-clay/10">
-                            {/* Jugador sustituto */}
-                            <td className="sticky left-0 z-10 bg-clay/10 p-3 border-r">
-                              <div className="flex items-center gap-2">
-                                <RefreshCw className="w-6 h-6 text-clay shrink-0" />
-                                <div className="flex-1 min-w-0">
-                                  <p className="font-bold text-sm text-clay truncate">
-                                    #{subPlayer.number} {subPlayer.name}
-                                  </p>
-                                  <p className="text-xs text-muted-foreground">Entra en inning {sub.inning}</p>
-                                </div>
+                    <tr key={slot.id} className="border-b align-top">
+                      <td className="sticky left-0 z-10 border-r bg-card p-2">
+                        <div className="flex items-start gap-2">
+                          <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-leather font-scoreboard text-xs text-leather-foreground">
+                            {slot.batting_order}
+                          </span>
+                          <div className="min-w-0 space-y-0.5">
+                            <p className={cn('truncate font-semibold', subs.length > 0 && 'text-muted-foreground line-through decoration-1')}>
+                              #{slot.player.number} {slot.player.name}{' '}
+                              <span className="text-xs font-normal no-underline">{slot.position}</span>
+                            </p>
+                            {subs.map((s) => (
+                              <p key={s.id} className="flex items-center gap-1 truncate text-xs">
+                                <ArrowLeftRight className="h-3 w-3 shrink-0 text-clay" />
+                                <span className="font-semibold">
+                                  #{s.player_in.number} {s.player_in.name}
+                                </span>
+                                <span className="text-muted-foreground">
+                                  {s.position} · desde {s.inning}º
+                                </span>
                                 {isAuthenticated && (
-                                  <Button
-                                    variant="ghost"
-                                    size="icon"
-                                    className="h-7 w-7 text-loss hover:text-loss shrink-0"
-                                    onClick={() => handleDeleteSubstitution(sub.id)}
-                                    title="Eliminar cambio"
+                                  <button
+                                    type="button"
+                                    onClick={() => removeSubstitution(s)}
+                                    disabled={removingSub === s.id}
+                                    className="ml-0.5 rounded p-0.5 text-muted-foreground hover:bg-loss/10 hover:text-loss"
+                                    aria-label={`Quitar cambio de ${s.player_in.name}`}
+                                    title="Quitar cambio"
                                   >
-                                    <Trash2 className="h-4 w-4" />
-                                  </Button>
+                                    <X className="h-3 w-3" />
+                                  </button>
                                 )}
-                              </div>
-                            </td>
+                              </p>
+                            ))}
+                          </div>
+                        </div>
+                      </td>
 
-                            {/* Posición */}
-                            <td className="p-3 text-center border-r bg-clay/10">
-                              <Badge variant="outline" className="border-clay text-clay">
-                                {sub.position}
-                              </Badge>
-                            </td>
+                      {Array.from({ length: innings }, (_, i) => {
+                        const inning = i + 1;
+                        const plays = ordered.filter((ab) => ab.batting_order === slot.batting_order && ab.inning === inning);
+                        const isHighlighted = highlight?.inning === inning && highlight.battingOrder === slot.batting_order;
+                        const active = activePlayerAt(lineup, substitutions, slot.batting_order, inning);
 
-                            {/* Innings */}
-                            {Array.from({ length: maxInnings }, (_, i) => {
-                              const inning = i + 1;
-                              const isActiveInning = inning >= sub.inning;
-                              const activePlayerId = getActivePlayer(sub.batting_order, inning);
-                              const isActivePlayer = activePlayerId === sub.player_in_id;
-                              const atBat = getAtBatForCell(sub.player_in_id, inning);
-
-                              return (
-                                <td 
-                                  key={inning} 
-                                  className={`p-2 border-r cursor-pointer hover:bg-clay/10  relative ${!isActiveInning || !isActivePlayer ? 'bg-muted ' : 'bg-clay/10 '}`}
-                                  onClick={() => isActiveInning && isActivePlayer && handleCellClick(sub.player_in_id, inning, sub.batting_order)}
-                                >
-                                  {isActiveInning && isActivePlayer && atBat ? (
-                                    <div className="flex items-center justify-center gap-1 min-h-[60px]">
-                                      <div className="text-center">
-                                        <Badge 
-                                          className={`
-                                            ${['1B', '2B', '3B', 'HR'].includes(atBat.result_type) ? 'bg-win' : ''}
-                                            ${atBat.result_type === 'K' ? 'bg-loss' : ''}
-                                            ${atBat.result_type === 'BB' ? 'bg-leather' : ''}
-                                            ${['F', 'G', 'L', 'P'].some(t => atBat.result_type.startsWith(t)) ? 'bg-muted-foreground/30' : ''}
-                                          `}
-                                        >
-                                          {atBat.result_type}
-                                        </Badge>
-                                        {atBat.stolen_base && (
-                                          <p className="text-xs text-primary mt-1">SB</p>
-                                        )}
-                                        {atBat.runs_scored > 0 && (
-                                          <p className="text-xs font-bold text-win mt-1">
-                                            {atBat.runs_scored}R
-                                          </p>
-                                        )}
-                                        {isAuthenticated && (
-                                          <Button
-                                            variant="ghost"
-                                            size="icon"
-                                            className="h-6 w-6 absolute top-1 right-1 opacity-0 hover:opacity-100 transition-opacity"
-                                            onClick={(e) => {
-                                              e.stopPropagation();
-                                              handleDeleteAtBat(atBat.id);
-                                            }}
-                                            disabled={deleteLoading === atBat.id}
-                                          >
-                                            <Trash2 className="h-3 w-3 text-loss" />
-                                          </Button>
-                                        )}
-                                      </div>
-                                    </div>
-                                  ) : (
-                                    <div className="min-h-[60px] flex items-center justify-center text-muted-foreground">
-                                      {isActiveInning && isActivePlayer && isAuthenticated ? '+' : '—'}
-                                    </div>
+                        return (
+                          <td
+                            key={inning}
+                            className={cn('border-r p-1 text-center', isHighlighted && 'bg-gold/25 ring-2 ring-inset ring-gold')}
+                          >
+                            <div className="flex min-h-12 flex-col items-center justify-center gap-1">
+                              {plays.map((ab) => (
+                                <button
+                                  key={ab.id}
+                                  type="button"
+                                  disabled={!isAuthenticated}
+                                  onClick={() => onEditPlay(ab)}
+                                  title={`${describeResult(ab.result_type)}${ab.rbis ? ` · ${ab.rbis} CI` : ''}${ab.runs_scored ? ' · anotó' : ''}${ab.stolen_base ? ' · robó base' : ''}`}
+                                  className={cn(
+                                    'relative min-w-12 rounded px-1.5 py-1 font-scoreboard text-xs font-bold disabled:cursor-default',
+                                    resultTone(ab.result_type),
+                                    isAuthenticated && 'hover:ring-2 hover:ring-primary'
                                   )}
-                                </td>
-                              );
-                            })}
-
-                            {/* Totales */}
-                            <td className="p-3 text-center bg-clay/10">
-                              <div className="text-xs space-y-1">
-                                <p><span className="font-bold">{subTotals.hits}</span>/{subTotals.abs}</p>
-                                <p className="text-win">{subTotals.runs}R</p>
-                                <p className="text-leather">{subTotals.rbis}RBI</p>
-                              </div>
-                            </td>
-                          </tr>
+                                >
+                                  {ab.result_type}
+                                  {(ab.runs_scored ?? 0) > 0 && (
+                                    <span className="absolute -right-1 -top-1 h-2.5 w-2.5 rounded-full bg-gold ring-2 ring-card" aria-label="anotó" />
+                                  )}
+                                  {(ab.rbis ?? 0) > 0 && <span className="ml-0.5 text-[10px] opacity-80">·{ab.rbis}</span>}
+                                </button>
+                              ))}
+                              {plays.length === 0 && isAuthenticated && active && (
+                                <button
+                                  type="button"
+                                  onClick={() => onPickCell(inning, slot.batting_order)}
+                                  className="h-10 w-full rounded text-muted-foreground/50 hover:bg-primary/10 hover:text-primary"
+                                  aria-label={`Anotar a ${active.name} en el inning ${inning}`}
+                                >
+                                  +
+                                </button>
+                              )}
+                            </div>
+                          </td>
                         );
                       })}
-                    </Fragment>
+
+                      <td className="p-2 text-center font-scoreboard">
+                        {hits}-{abs}
+                      </td>
+                    </tr>
                   );
                 })}
 
-                {/* Fila de totales por inning */}
-                <tr className="bg-primary/10 font-bold">
-                  <td colSpan={2} className="p-3 border-r">Runs por Inning</td>
-                  {Array.from({ length: maxInnings }, (_, i) => (
-                    <td key={i + 1} className="p-3 text-center border-r">
-                      {getInningRuns(i + 1) || '—'}
+                <tr className="bg-muted font-bold">
+                  <td className="sticky left-0 z-10 border-r bg-muted p-2 font-display uppercase tracking-wider">Carreras</td>
+                  {Array.from({ length: innings }, (_, i) => (
+                    <td key={i} className="border-r p-2 text-center font-scoreboard text-base">
+                      {atBats.some((ab) => ab.inning === i + 1) ? runsInInning(atBats, i + 1) : ''}
                     </td>
                   ))}
-                  <td className="p-3 text-center text-xl">
-                    {atBats.reduce((sum, ab) => sum + (ab.runs_scored || 0), 0)}
-                  </td>
+                  <td className="p-2 text-center font-scoreboard text-xl">{totalRuns(atBats)}</td>
                 </tr>
               </tbody>
             </table>
           </div>
+          <p className="flex flex-wrap gap-x-4 gap-y-1 px-4 py-3 text-xs text-muted-foreground">
+            <span><span className="mr-1 inline-block h-3 w-3 rounded-sm bg-win align-middle" />Hit</span>
+            <span><span className="mr-1 inline-block h-3 w-3 rounded-sm bg-leather align-middle" />Se embasó sin hit</span>
+            <span><span className="mr-1 inline-block h-3 w-3 rounded-sm bg-loss align-middle" />Ponche</span>
+            <span><span className="mr-1 inline-block h-3 w-3 rounded-sm bg-muted-foreground/25 align-middle" />Out</span>
+            <span><span className="mr-1 inline-block h-2.5 w-2.5 rounded-full bg-gold align-middle" />Anotó carrera</span>
+            <span>·2 = carreras impulsadas</span>
+          </p>
         </CardContent>
       </Card>
 
-      {/* Diálogo de botones para registrar at bat */}
-      {selectedCell && isAuthenticated && (
-        <AtBatButtons
-          gameId={gameId}
-          playerId={selectedCell.playerId}
-          inning={selectedCell.inning}
-          battingOrder={selectedCell.battingOrder}
-          onClose={() => setSelectedCell(null)}
-          onRecorded={handleAtBatRecorded}
-        />
-      )}
-
-      {/* Diálogo de sustitución */}
-      {substitutionDialog && isAuthenticated && (
-        <SubstitutionDialog
-          gameId={gameId}
-          playerOut={substitutionDialog.playerOut}
-          battingOrder={substitutionDialog.battingOrder}
-          currentPosition={substitutionDialog.position}
-          availablePlayers={getAvailablePlayersForSubstitution(substitutionDialog.battingOrder)}
-          onClose={() => setSubstitutionDialog(null)}
-          onSubstituted={handleSubstitutionRecorded}
-        />
-      )}
+      {/* Resumen por jugador */}
+      <Card className="shadow-md">
+        <CardHeader>
+          <CardTitle className="text-2xl uppercase">Resumen por jugador</CardTitle>
+          <CardDescription>
+            VB = veces al bat · H = hits · C = carreras · CI = carreras impulsadas · BB = bases por bolas y golpeados · K = ponches
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="p-0">
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead>
+                <tr className="border-b bg-muted font-display uppercase tracking-wider">
+                  <th className="p-2 text-left">Jugador</th>
+                  {['VB', 'H', 'C', 'CI', 'BB', 'K'].map((h) => (
+                    <th key={h} className="w-12 p-2 text-center">{h}</th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {appeared.map(({ player, position, battingOrder, isSub }) => {
+                  const line = playerLine(atBats, player.id);
+                  return (
+                    <tr key={`${battingOrder}-${player.id}`} className="border-b last:border-b-0">
+                      <td className={cn('p-2', isSub && 'pl-6')}>
+                        {isSub && <ArrowLeftRight className="mr-1 inline h-3 w-3 text-clay" />}
+                        <span className="font-semibold">
+                          #{player.number} {player.name}
+                        </span>{' '}
+                        <span className="text-xs text-muted-foreground">{position}</span>
+                      </td>
+                      {[line.atBats, line.hits, line.runs, line.rbis, line.walks, line.strikeouts].map((v, i) => (
+                        <td key={i} className="p-2 text-center font-scoreboard">{v}</td>
+                      ))}
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+          {isAuthenticated && substitutions.length === 0 && (
+            <p className="px-4 py-3 text-xs text-muted-foreground">
+              Para un cambio usa “Cambiar jugador” arriba, junto al bateador.
+            </p>
+          )}
+        </CardContent>
+      </Card>
     </div>
   );
 }
