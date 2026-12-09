@@ -3,7 +3,9 @@
 
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, PieChart, Pie, Cell, Legend } from 'recharts';
-import { TrendingUp } from 'lucide-react';
+import {  } from 'lucide-react';
+import { IconBadge } from '@/components/IconBadge';
+import { BaseballIcon } from '@/components/icons/baseball';
 
 export function TeamStatsChart({ playerStats, players }: { playerStats: any[]; players: any[] }) {
   // Top 5 bateadores para la gráfica
@@ -40,9 +42,9 @@ export function TeamStatsChart({ playerStats, players }: { playerStats: any[]; p
       <Card className="border-0 shadow-xl bg-card backdrop-blur-xl">
         <CardHeader>
           <div className="flex items-center gap-3">
-            <div className="p-3 rounded-xl bg-leather text-leather-foreground">
-              <TrendingUp className="w-5 h-5 text-white" />
-            </div>
+            <IconBadge tone="leather" size="sm">
+              <BaseballIcon />
+            </IconBadge>
             <div>
               <CardTitle>Top 5 Bateadores</CardTitle>
               <CardDescription>Comparación de rendimiento</CardDescription>
@@ -73,9 +75,9 @@ export function TeamStatsChart({ playerStats, players }: { playerStats: any[]; p
       <Card className="border-0 shadow-xl bg-card backdrop-blur-xl">
         <CardHeader>
           <div className="flex items-center gap-3">
-            <div className="p-3 rounded-xl bg-clay text-clay-foreground">
-              <TrendingUp className="w-5 h-5 text-white" />
-            </div>
+            <IconBadge tone="clay" size="sm">
+              <BaseballIcon />
+            </IconBadge>
             <div>
               <CardTitle>Distribución por Posición</CardTitle>
               <CardDescription>Jugadores por posición</CardDescription>

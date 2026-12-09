@@ -3,7 +3,9 @@ import Link from 'next/link';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
-import { Users, Calendar, BarChart3, Settings, TrendingUp, Clock } from 'lucide-react';
+import { Users, Calendar, BarChart3, Settings, Clock, AlertTriangle, Save } from 'lucide-react';
+import { IconBadge } from '@/components/IconBadge';
+import { BatIcon, HelmetIcon } from '@/components/icons/baseball';
 
 export default function AdminPage() {
   const adminSections = [
@@ -37,9 +39,9 @@ export default function AdminPage() {
         {/* Header */}
         <div className="mb-4">
           <div className="flex items-center gap-3 mb-2">
-            <div className="p-3 rounded-2xl bg-leather text-leather-foreground">
-              <Settings className="w-8 h-8 text-white" />
-            </div>
+            <IconBadge tone="leather" size="lg">
+              <Settings />
+            </IconBadge>
             <h1 className="text-4xl md:text-5xl font-black uppercase text-foreground">
               Panel Administrativo
             </h1>
@@ -53,9 +55,9 @@ export default function AdminPage() {
         <Card className="border-0 shadow-xl bg-card border-2 backdrop-blur-xl">
           <CardContent className="pt-6">
             <div className="flex items-start gap-4">
-              <div className="p-3 rounded-2xl bg-gold text-gold-foreground">
-                <span className="text-2xl">⚠️</span>
-              </div>
+              <IconBadge tone="gold" size="md">
+                <AlertTriangle />
+              </IconBadge>
               <div className="flex-1">
                 <h3 className="font-bold text-lg mb-2">Panel de Administración</h3>
                 <p className="text-sm text-muted-foreground">
@@ -152,9 +154,9 @@ export default function AdminPage() {
         <Card className="border-0 shadow-xl bg-card backdrop-blur-xl">
           <CardHeader>
             <div className="flex items-center gap-3">
-              <div className="p-3 rounded-2xl bg-leather text-leather-foreground">
-                <TrendingUp className="w-6 h-6 text-white" />
-              </div>
+              <IconBadge tone="leather" size="md">
+                <BatIcon />
+              </IconBadge>
               <CardTitle className="text-2xl">Consejos y Mejores Prácticas</CardTitle>
             </div>
           </CardHeader>
@@ -162,7 +164,9 @@ export default function AdminPage() {
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
               <div className="p-4 rounded-xl bg-primary/10 border border-primary/30">
                 <div className="flex items-start gap-3">
-                  <span className="text-2xl">📊</span>
+                  <IconBadge tone="primary" size="sm">
+                    <BatIcon />
+                  </IconBadge>
                   <div>
                     <h4 className="font-bold mb-1">Estadísticas</h4>
                     <p className="text-sm text-muted-foreground">
@@ -174,7 +178,9 @@ export default function AdminPage() {
               
               <div className="p-4 rounded-xl bg-win/10 border border-win/30">
                 <div className="flex items-start gap-3">
-                  <span className="text-2xl">👕</span>
+                  <IconBadge tone="win" size="sm">
+                    <HelmetIcon />
+                  </IconBadge>
                   <div>
                     <h4 className="font-bold mb-1">Números</h4>
                     <p className="text-sm text-muted-foreground">
@@ -186,7 +192,9 @@ export default function AdminPage() {
               
               <div className="p-4 rounded-xl bg-leather/10 border border-leather/30">
                 <div className="flex items-start gap-3">
-                  <span className="text-2xl">💾</span>
+                  <IconBadge tone="leather" size="sm">
+                    <Save />
+                  </IconBadge>
                   <div>
                     <h4 className="font-bold mb-1">Guardado</h4>
                     <p className="text-sm text-muted-foreground">

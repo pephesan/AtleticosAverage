@@ -5,8 +5,10 @@ import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import Link from 'next/link';
-import { Users, Search, TrendingUp, Trophy, Target } from 'lucide-react';
+import { Users, Search, Trophy } from 'lucide-react';
 import { PlayersSearch } from '@/components/PlayersSearch';
+import { IconBadge } from '@/components/IconBadge';
+import { BaseballIcon, BatIcon, HelmetIcon } from '@/components/icons/baseball';
 
 export const dynamic = 'force-dynamic';
 
@@ -30,9 +32,9 @@ export default async function PlayersPage() {
         {/* Header */}
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-3">
-            <div className="p-3 rounded-2xl bg-leather text-leather-foreground">
-              <Users className="w-6 h-6 text-white" />
-            </div>
+            <IconBadge tone="leather" size="md">
+              <HelmetIcon />
+            </IconBadge>
             <div>
               <h1 className="text-3xl font-black text-foreground dark:text-white">
                 Jugadores
@@ -52,9 +54,9 @@ export default async function PlayersPage() {
           <Card className="border-0 shadow-lg bg-card border-2">
             <CardContent className="pt-6">
               <div className="flex items-center gap-4">
-                <div className="p-3 rounded-xl bg-primary text-primary-foreground">
-                  <Users className="w-5 h-5" />
-                </div>
+                <IconBadge tone="primary" size="sm">
+                  <HelmetIcon />
+                </IconBadge>
                 <div>
                   <p className="text-3xl font-black text-primary">
                     {totalPlayers}
@@ -68,9 +70,9 @@ export default async function PlayersPage() {
           <Card className="border-0 shadow-lg bg-card border-2">
             <CardContent className="pt-6">
               <div className="flex items-center gap-4">
-                <div className="p-3 rounded-xl bg-win text-win-foreground">
-                  <Target className="w-5 h-5" />
-                </div>
+                <IconBadge tone="win" size="sm">
+                  <BatIcon />
+                </IconBadge>
                 <div>
                   <p className="text-3xl font-black text-win">
                     .{(avgBattingAvg * 1000).toFixed(0)}
@@ -84,9 +86,9 @@ export default async function PlayersPage() {
           <Card className="border-0 shadow-lg bg-card border-2">
             <CardContent className="pt-6">
               <div className="flex items-center gap-4">
-                <div className="p-3 rounded-xl bg-clay text-clay-foreground">
-                  <TrendingUp className="w-5 h-5" />
-                </div>
+                <IconBadge tone="clay" size="sm">
+                  <BaseballIcon />
+                </IconBadge>
                 <div>
                   <p className="text-3xl font-black text-clay">
                     {totalHomeRuns}
@@ -100,9 +102,9 @@ export default async function PlayersPage() {
           <Card className="border-0 shadow-lg bg-card border-2">
             <CardContent className="pt-6">
               <div className="flex items-center gap-4">
-                <div className="p-3 rounded-xl bg-gold text-gold-foreground">
-                  <Trophy className="w-5 h-5" />
-                </div>
+                <IconBadge tone="gold" size="sm">
+                  <Trophy />
+                </IconBadge>
                 <div>
                   <p className="text-xl font-black text-clay dark:text-gold truncate">
                     {topBatterPlayer?.name || 'N/A'}

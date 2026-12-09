@@ -7,6 +7,8 @@ import Link from 'next/link';
 import { DollarSign, TrendingUp, Users, AlertCircle, Plus, CheckCircle2, XCircle } from 'lucide-react';
 import { ConceptsFilter } from '@/components/finance/ConceptsFilter';
 import { DeleteConceptButton } from '@/components/finance/DeleteConceptButton';
+import { IconBadge } from '@/components/IconBadge';
+import { HelmetIcon } from '@/components/icons/baseball';
 
 export const dynamic = 'force-dynamic';
 
@@ -89,9 +91,9 @@ export default async function FinanzasPage({
         {/* Header */}
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-3">
-            <div className="p-3 rounded-2xl bg-field text-field-foreground">
-              <DollarSign className="w-6 h-6 text-white" />
-            </div>
+            <IconBadge tone="field" size="md">
+              <DollarSign />
+            </IconBadge>
             <div>
               <h1 className="text-3xl font-black text-foreground dark:text-white">
                 Finanzas
@@ -166,9 +168,9 @@ export default async function FinanzasPage({
         <Card className="border-0 shadow-xl bg-card backdrop-blur-xl">
           <CardHeader>
             <div className="flex items-center gap-3">
-              <div className="p-3 rounded-xl bg-leather text-leather-foreground">
-                <DollarSign className="w-5 h-5 text-white" />
-              </div>
+              <IconBadge tone="leather" size="sm">
+                <DollarSign />
+              </IconBadge>
               <div>
                 <CardTitle className="text-2xl">Conceptos de Pago</CardTitle>
                 <CardDescription>Aportaciones registradas</CardDescription>
@@ -297,9 +299,9 @@ export default async function FinanzasPage({
         <Card className="border-0 shadow-xl bg-card backdrop-blur-xl">
           <CardHeader>
             <div className="flex items-center gap-3">
-              <div className="p-3 rounded-xl bg-clay text-clay-foreground">
-                <Users className="w-5 h-5 text-white" />
-              </div>
+              <IconBadge tone="clay" size="sm">
+                <HelmetIcon />
+              </IconBadge>
               <div>
                 <CardTitle className="text-2xl">Estado de Cuenta</CardTitle>
                 <CardDescription>Resumen por jugador</CardDescription>

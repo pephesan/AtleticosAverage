@@ -1,150 +1,190 @@
 // src/components/scorecard/SubstitutionDialog.tsx
+// Cambio de jugador en 4 toques: quién sale, quién entra, posición e inning.
 'use client';
 
 import { useState } from 'react';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Label } from '@/components/ui/label';
 import { addSubstitution } from '@/lib/supabase-queries';
-import { X, RefreshCw } from 'lucide-react';
+import {
+  EXTRA_HITTER,
+  POSITIONS,
+  activePlayerAt,
+  type LineupEntry,
+  type ScorePlayer,
+  type Substitution,
+} from '@/lib/scorecard';
+import { cn } from '@/lib/utils';
+import { ArrowRight } from 'lucide-react';
+import { Chip, Stepper } from './controls';
 
-interface SubstitutionDialogProps {
-  gameId: number;
-  playerOut: any;
-  battingOrder: number;
-  currentPosition: string;
-  availablePlayers: any[];
-  onClose: () => void;
-  onSubstituted: () => void;
+function Step({ n, title, children }: { n: number; title: string; children: React.ReactNode }) {
+  return (
+    <section className="space-y-2">
+      <h3 className="flex items-center gap-2 font-display text-sm font-semibold uppercase tracking-wider">
+        <span className="flex h-6 w-6 items-center justify-center rounded-full bg-leather text-xs text-leather-foreground">
+          {n}
+        </span>
+        {title}
+      </h3>
+      {children}
+    </section>
+  );
 }
-
-const POSITIONS = ['P', 'C', '1B', '2B', '3B', 'SS', 'LF', 'CF', 'RF', 'DH'];
 
 export function SubstitutionDialog({
   gameId,
-  playerOut,
-  battingOrder,
-  currentPosition,
-  availablePlayers,
+  lineup,
+  substitutions,
+  allPlayers,
+  initialBattingOrder,
+  initialInning,
   onClose,
-  onSubstituted,
-}: SubstitutionDialogProps) {
-  const [loading, setLoading] = useState(false);
-  const [inning, setInning] = useState('');
-  const [playerInId, setPlayerInId] = useState('');
-  const [position, setPosition] = useState(currentPosition);
+  onSaved,
+}: {
+  gameId: number;
+  lineup: LineupEntry[];
+  substitutions: Substitution[];
+  allPlayers: ScorePlayer[];
+  initialBattingOrder?: number;
+  initialInning: number;
+  onClose: () => void;
+  onSaved: () => Promise<void>;
+}) {
+  const [inning, setInning] = useState(initialInning);
+  const [battingOrder, setBattingOrder] = useState<number | undefined>(initialBattingOrder);
+  const [playerInId, setPlayerInId] = useState<number | undefined>();
+  const [position, setPosition] = useState<string | undefined>(
+    initialBattingOrder ? activePlayerAt(lineup, substitutions, initialBattingOrder, initialInning)?.position : undefined
+  );
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
-  const handleSubmit = async () => {
-    if (!inning || !playerInId) {
-      alert('Completa todos los campos');
-      return;
-    }
+  const slots = lineup.map((l) => ({
+    battingOrder: l.batting_order,
+    player: activePlayerAt(lineup, substitutions, l.batting_order, inning)!,
+  }));
+  const playingIds = new Set(slots.map((s) => s.player?.id));
+  const bench = allPlayers.filter((p) => !playingIds.has(p.id)).sort((a, b) => a.number - b.number);
 
-    setLoading(true);
+  const outgoing = slots.find((s) => s.battingOrder === battingOrder)?.player;
+  const incoming = allPlayers.find((p) => p.id === playerInId);
+  const ready = outgoing && incoming && position;
+
+  const chooseSlot = (order: number) => {
+    setBattingOrder(order);
+    setPosition(slots.find((s) => s.battingOrder === order)?.player.position);
+  };
+
+  const save = async () => {
+    if (!ready || battingOrder === undefined) return;
+    setSaving(true);
+    setError(null);
     try {
       await addSubstitution({
         game_id: gameId,
-        inning: parseInt(inning),
-        player_out_id: playerOut.id,
-        player_in_id: parseInt(playerInId),
+        inning,
+        player_out_id: outgoing.id,
+        player_in_id: incoming.id,
         batting_order: battingOrder,
-        position: position,
+        position,
       });
-
-      onSubstituted();
-    } catch (error) {
-      console.error('Error adding substitution:', error);
-      alert('Error al registrar la sustitución');
+      await onSaved();
+      onClose();
+    } catch (e) {
+      console.error('Error registrando cambio:', e);
+      setError('No se pudo guardar el cambio. Intenta de nuevo.');
     } finally {
-      setLoading(false);
+      setSaving(false);
     }
   };
 
   return (
-    <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
-      <Card className="w-full max-w-md">
-        <CardHeader>
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <RefreshCw className="w-5 h-5 text-primary" />
-              <CardTitle>Registrar Cambio</CardTitle>
+    <Dialog open onOpenChange={(open) => !open && onClose()}>
+      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
+        <DialogHeader>
+          <DialogTitle className="font-display text-2xl uppercase">Cambiar jugador</DialogTitle>
+          <DialogDescription>El que entra toma el lugar del que sale en el orden al bat.</DialogDescription>
+        </DialogHeader>
+
+        <div className="space-y-6">
+          <Step n={1} title="¿Quién sale?">
+            <div className="grid gap-1.5 sm:grid-cols-2">
+              {slots.map((s) => (
+                <button
+                  key={s.battingOrder}
+                  type="button"
+                  onClick={() => chooseSlot(s.battingOrder)}
+                  aria-pressed={battingOrder === s.battingOrder}
+                  className={cn(
+                    'flex items-center gap-3 rounded-md border-2 px-3 py-2 text-left transition-colors',
+                    battingOrder === s.battingOrder
+                      ? 'border-loss bg-loss/10'
+                      : 'border-border hover:border-primary'
+                  )}
+                >
+                  <span className="w-6 text-center font-scoreboard text-muted-foreground">{s.battingOrder}</span>
+                  <span className="min-w-0 flex-1 truncate font-medium">
+                    #{s.player?.number} {s.player?.name}
+                  </span>
+                  <span className="text-xs font-semibold text-muted-foreground">{s.player?.position}</span>
+                </button>
+              ))}
             </div>
-            <Button variant="ghost" size="icon" onClick={onClose}>
-              <X className="w-4 h-4" />
-            </Button>
-          </div>
-          <CardDescription>
-            Jugador que sale: #{playerOut.number} - {playerOut.name}
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-4">
-          {/* Inning del cambio */}
-          <div className="space-y-2">
-            <Label htmlFor="inning">¿En qué inning entra el sustituto? *</Label>
-            <Select value={inning} onValueChange={setInning}>
-              <SelectTrigger>
-                <SelectValue placeholder="Selecciona inning" />
-              </SelectTrigger>
-              <SelectContent>
-                {Array.from({ length: 9 }, (_, i) => i + 1).map((inn) => (
-                  <SelectItem key={inn} value={inn.toString()}>
-                    Inning {inn}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
+          </Step>
 
-          {/* Jugador que entra */}
-          <div className="space-y-2">
-            <Label htmlFor="player_in">Jugador que entra *</Label>
-            <Select value={playerInId} onValueChange={setPlayerInId}>
-              <SelectTrigger>
-                <SelectValue placeholder="Selecciona jugador" />
-              </SelectTrigger>
-              <SelectContent>
-                {availablePlayers.map((player) => (
-                  <SelectItem key={player.id} value={player.id.toString()}>
-                    #{player.number} - {player.name}
-                  </SelectItem>
+          <Step n={2} title="¿Quién entra?">
+            {bench.length === 0 ? (
+              <p className="text-sm text-muted-foreground">Todos los jugadores del roster ya están jugando.</p>
+            ) : (
+              <div className="flex flex-wrap gap-1.5">
+                {bench.map((p) => (
+                  <Chip key={p.id} selected={playerInId === p.id} onClick={() => setPlayerInId(p.id)}>
+                    #{p.number} {p.name}
+                  </Chip>
                 ))}
-              </SelectContent>
-            </Select>
-          </div>
+              </div>
+            )}
+          </Step>
 
-          {/* Posición */}
-          <div className="space-y-2">
-            <Label htmlFor="position">Posición Defensiva *</Label>
-            <Select value={position} onValueChange={setPosition}>
-              <SelectTrigger>
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {POSITIONS.map((pos) => (
-                  <SelectItem key={pos} value={pos}>
-                    {pos}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
+          <Step n={3} title="¿En qué posición juega?">
+            <div className="flex flex-wrap gap-1.5">
+              {[...POSITIONS, EXTRA_HITTER].map((pos) => (
+                <Chip key={pos} selected={position === pos} onClick={() => setPosition(pos)} className="min-w-11 px-2">
+                  {pos}
+                </Chip>
+              ))}
+            </div>
+          </Step>
 
-          {/* Botones */}
-          <div className="flex gap-2 pt-4">
-            <Button variant="outline" onClick={onClose} className="flex-1">
+          <Step n={4} title="¿Desde qué inning?">
+            <Stepper label="inning" value={inning} onChange={setInning} min={1} max={15} />
+          </Step>
+
+          {ready && (
+            <p className="flex flex-wrap items-center gap-2 rounded-md bg-muted px-3 py-2 text-sm">
+              <span className="font-semibold text-loss">Sale #{outgoing.number} {outgoing.name}</span>
+              <ArrowRight className="h-4 w-4" />
+              <span className="font-semibold text-win">
+                Entra #{incoming.number} {incoming.name}
+              </span>
+              <span className="text-muted-foreground">
+                como {position}, desde el inning {inning}
+              </span>
+            </p>
+          )}
+          {error && <p className="text-sm text-loss">{error}</p>}
+
+          <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+            <Button variant="outline" onClick={onClose} disabled={saving}>
               Cancelar
             </Button>
-            <Button
-              onClick={handleSubmit}
-              disabled={loading}
-              className="flex-1 font-display uppercase tracking-wider"
-            >
-              {loading ? 'Registrando...' : 'Registrar Cambio'}
+            <Button onClick={save} disabled={!ready || saving} size="lg" className="font-display uppercase tracking-wider">
+              {saving ? 'Guardando...' : 'Hacer cambio'}
             </Button>
           </div>
-        </CardContent>
-      </Card>
-    </div>
+        </div>
+      </DialogContent>
+    </Dialog>
   );
 }

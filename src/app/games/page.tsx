@@ -9,6 +9,8 @@ import { Calendar, Trophy, TrendingUp, Target, Home, Plane, Plus } from 'lucide-
 import { GamesCalendar } from '@/components/GamesCalendar';
 import { AuthButton } from '@/components/AuthButton';
 import { ScorecardButton } from '@/components/ScorecardButton';
+import { IconBadge } from '@/components/IconBadge';
+import { DiamondIcon } from '@/components/icons/baseball';
 
 export const dynamic = 'force-dynamic';
 
@@ -81,9 +83,9 @@ export default async function GamesPage() {
         {/* Header */}
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-3">
-            <div className="p-3 rounded-2xl bg-field text-field-foreground">
-              <Calendar className="w-6 h-6 text-white" />
-            </div>
+            <IconBadge tone="field" size="md">
+              <DiamondIcon />
+            </IconBadge>
             <div>
               <h1 className="text-3xl font-black text-foreground dark:text-white">
                 Juegos

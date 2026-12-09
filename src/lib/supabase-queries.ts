@@ -620,6 +620,23 @@ export async function createGameLineup(lineup: {
   return data;
 }
 
+// Reemplazar el lineup de un juego (borra el anterior y guarda el nuevo)
+export async function replaceGameLineup(
+  gameId: number,
+  lineup: { player_id: number; batting_order: number; position: string }[]
+) {
+  const { error: deleteError } = await supabase.from('game_lineups').delete().eq('game_id', gameId);
+  if (deleteError) throw deleteError;
+
+  const { data, error } = await supabase
+    .from('game_lineups')
+    .insert(lineup.map((row) => ({ ...row, game_id: gameId })))
+    .select();
+
+  if (error) throw error;
+  return data;
+}
+
 // Obtener todos los turnos al bat de un juego
 export async function getAtBats(gameId: number) {
   const { data, error } = await supabase
@@ -649,7 +666,7 @@ export async function addAtBat(atBat: {
   runs_scored?: number;
   rbis?: number;
   stolen_base?: boolean;
-  notes?: string;
+  notes?: string | null;
 }) {
   const { data, error } = await supabase
     .from('at_bats')
@@ -683,7 +700,7 @@ export async function updateAtBat(id: number, updates: {
   runs_scored?: number;
   rbis?: number;
   stolen_base?: boolean;
-  notes?: string;
+  notes?: string | null;
 }) {
   const { data, error } = await supabase
     .from('at_bats')
@@ -785,9 +802,11 @@ export async function calculatePlayerStatsFromScorecard(playerId: number, gameId
   const homeRuns = atBats.filter(ab => ab.result_type === 'HR').length;
   const strikeouts = atBats.filter(ab => ab.result_type === 'K').length;
   const walks = atBats.filter(ab => ab.result_type === 'BB').length;
-  
-  // At bats no incluyen walks ni HBP
-  const atBatsCount = atBats.filter(ab => !['BB', 'HBP'].includes(ab.result_type)).length;
+  const hitByPitch = atBats.filter(ab => ab.result_type === 'HBP').length;
+  const sacrifices = atBats.filter(ab => ab.result_type === 'SAC').length;
+
+  // Turnos oficiales: no incluyen bases por bolas, golpeados ni sacrificios
+  const atBatsCount = atBats.filter(ab => !['BB', 'HBP', 'SAC'].includes(ab.result_type)).length;
   
   const totalHits = hits.length;
   const runs = atBats.reduce((sum, ab) => sum + (ab.runs_scored || 0), 0);
@@ -798,8 +817,8 @@ export async function calculatePlayerStatsFromScorecard(playerId: number, gameId
   const avg = atBatsCount > 0 ? totalHits / atBatsCount : 0;
 
   // Calcular OBP (On Base Percentage)
-  const plateAppearances = atBatsCount + walks;
-  const obp = plateAppearances > 0 ? (totalHits + walks) / plateAppearances : 0;
+  const plateAppearances = atBatsCount + walks + hitByPitch + sacrifices;
+  const obp = plateAppearances > 0 ? (totalHits + walks + hitByPitch) / plateAppearances : 0;
 
   // Calcular SLG (Slugging)
   const totalBases = singles + (doubles * 2) + (triples * 3) + (homeRuns * 4);
@@ -823,80 +842,47 @@ export async function calculatePlayerStatsFromScorecard(playerId: number, gameId
     avg: parseFloat(avg.toFixed(3)), // Mantener también 'avg'
     obp: parseFloat(obp.toFixed(3)),
     slg: parseFloat(slg.toFixed(3)),
+    on_base_percentage: parseFloat(obp.toFixed(3)),
+    slugging_percentage: parseFloat(slg.toFixed(3)),
   };
 }
 
 // Sincronizar estadísticas de un juego completo
 export async function syncGameStatsToPlayerStats(gameId: number) {
-  try {
-    console.log('🔄 Iniciando sincronización para juego:', gameId); // ← AGREGAR
-    
-    // Obtener todos los at_bats del juego
-    const { data: atBats, error: atBatsError } = await supabase
-      .from('at_bats')
-      .select('player_id')
-      .eq('game_id', gameId);
+  const { data: atBats, error: atBatsError } = await supabase
+    .from('at_bats')
+    .select('player_id')
+    .eq('game_id', gameId);
 
-    if (atBatsError) throw atBatsError;
+  if (atBatsError) throw atBatsError;
 
-    console.log('📊 At bats encontrados:', atBats); // ← AGREGAR
+  // Para cada jugador del juego se recalculan sus stats TOTALES (todos los juegos)
+  const uniquePlayerIds = [...new Set(atBats?.map(ab => ab.player_id) || [])];
 
-    // Obtener jugadores únicos
-    const uniquePlayerIds = [...new Set(atBats?.map(ab => ab.player_id) || [])];
-    console.log('👥 Jugadores únicos:', uniquePlayerIds); // ← AGREGAR
+  for (const playerId of uniquePlayerIds) {
+    const stats = await calculatePlayerStatsFromScorecard(playerId);
+    if (!stats) continue;
 
-    // Para cada jugador, calcular sus stats TOTALES (no solo del juego)
-    for (const playerId of uniquePlayerIds) {
-      console.log('🔢 Calculando stats para jugador:', playerId); // ← AGREGAR
-      
-      const stats = await calculatePlayerStatsFromScorecard(playerId);
-      console.log('📈 Stats calculadas:', stats); // ← AGREGAR
-      
-      if (!stats) continue;
+    const { data: existingStats } = await supabase
+      .from('player_stats')
+      .select('id')
+      .eq('player_id', playerId)
+      .maybeSingle();
 
-      // Verificar si ya existe un registro de stats para este jugador
-      const { data: existingStats } = await supabase
-        .from('player_stats')
-        .select('id')
-        .eq('player_id', playerId)
-        .single();
+    const payload = {
+      ...stats,
+      calculated_from_scorecard: true,
+      last_synced_at: new Date().toISOString(),
+    };
 
-      console.log('📋 Stats existentes:', existingStats); // ← AGREGAR
+    const { error } = existingStats
+      ? await supabase.from('player_stats').update(payload).eq('id', existingStats.id)
+      : await supabase.from('player_stats').insert(payload);
 
-      if (existingStats) {
-        // Actualizar
-        console.log('✏️ Actualizando stats...'); // ← AGREGAR
-        const { data, error } = await supabase
-          .from('player_stats')
-          .update({
-            ...stats,
-            calculated_from_scorecard: true,
-            last_synced_at: new Date().toISOString(),
-          })
-          .eq('id', existingStats.id);
-        
-        console.log('✅ Update result:', { data, error }); // ← AGREGAR
-      } else {
-        // Crear nuevo
-        console.log('➕ Creando nuevo registro...'); // ← AGREGAR
-        const { data, error } = await supabase
-          .from('player_stats')
-          .insert({
-            ...stats,
-            calculated_from_scorecard: true,
-            last_synced_at: new Date().toISOString(),
-          });
-        
-        console.log('✅ Insert result:', { data, error }); // ← AGREGAR
-      }
-    }
-
-    console.log('🎉 Sincronización completada!'); // ← AGREGAR
-    return { success: true };
-  } catch (error) {
-    console.error('❌ Error syncing game stats:', error);
-    throw error;
+    if (error) throw error;
   }
+
+  return { success: true, playersUpdated: uniquePlayerIds.length };
 }
 
 // Recalcular todas las estadísticas desde todos los juegos
