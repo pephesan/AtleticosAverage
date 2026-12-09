@@ -7,6 +7,8 @@ import { ArrowLeft, Edit, TrendingUp, Target, Zap, Award } from 'lucide-react';
 import Link from 'next/link';
 import { notFound, redirect } from 'next/navigation';
 import { PlayerStatsChart } from '@/components/PlayerStatsChart';
+import { IconBadge } from '@/components/IconBadge';
+import { BaseballIcon, BatIcon } from '@/components/icons/baseball';
 
 export const dynamic = 'force-dynamic';
 
@@ -133,9 +135,9 @@ export default async function PlayerDetailPage({
               <Card className="border-0 shadow-xl bg-card backdrop-blur-xl">
                 <CardHeader>
                   <div className="flex items-center gap-3">
-                    <div className="p-3 rounded-xl bg-leather text-leather-foreground">
-                      <Target className="w-5 h-5 text-white" />
-                    </div>
+                    <IconBadge tone="leather" size="sm">
+                      <BatIcon />
+                    </IconBadge>
                     <div>
                       <CardTitle>Estadísticas Ofensivas</CardTitle>
                       <CardDescription>Rendimiento al bat</CardDescription>
@@ -160,9 +162,9 @@ export default async function PlayerDetailPage({
               <Card className="border-0 shadow-xl bg-card backdrop-blur-xl">
                 <CardHeader>
                   <div className="flex items-center gap-3">
-                    <div className="p-3 rounded-xl bg-clay text-clay-foreground">
-                      <TrendingUp className="w-5 h-5 text-white" />
-                    </div>
+                    <IconBadge tone="clay" size="sm">
+                      <BaseballIcon />
+                    </IconBadge>
                     <div>
                       <CardTitle>Estadísticas Avanzadas</CardTitle>
                       <CardDescription>Análisis detallado</CardDescription>

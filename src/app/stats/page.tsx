@@ -5,8 +5,10 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import Link from 'next/link';
-import { TrendingUp, Trophy, Target, Zap, Award, Crown, Plus } from 'lucide-react';
+import { Trophy, Target, Zap, Award, Crown, Plus } from 'lucide-react';
 import { TeamStatsChart } from '@/components/TeamStatsChart';
+import { IconBadge } from '@/components/IconBadge';
+import { BatIcon } from '@/components/icons/baseball';
 
 export const dynamic = 'force-dynamic';
 
@@ -63,9 +65,9 @@ export default async function StatsPage() {
         {/* Header */}
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-3">
-            <div className="p-3 rounded-2xl bg-clay text-clay-foreground">
-              <TrendingUp className="w-6 h-6 text-white" />
-            </div>
+            <IconBadge tone="clay" size="md">
+              <BatIcon />
+            </IconBadge>
             <div>
               <h1 className="text-3xl font-black text-foreground dark:text-white">
                 Estadísticas
@@ -128,9 +130,9 @@ export default async function StatsPage() {
         <Card className="border-0 shadow-xl bg-card backdrop-blur-xl">
           <CardHeader>
             <div className="flex items-center gap-3">
-              <div className="p-3 rounded-xl bg-gold text-gold-foreground">
-                <Crown className="w-5 h-5 text-white" />
-              </div>
+              <IconBadge tone="gold" size="sm">
+                <Crown />
+              </IconBadge>
               <div>
                 <CardTitle className="text-2xl">Rankings de Líderes</CardTitle>
                 <CardDescription>Top 10 jugadores por categoría</CardDescription>

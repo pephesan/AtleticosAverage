@@ -9,6 +9,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Lock, ArrowLeft } from 'lucide-react';
 import Link from 'next/link';
+import { IconBadge } from '@/components/IconBadge';
 
 export function LoginForm() {
   const router = useRouter();
@@ -59,9 +60,9 @@ export function LoginForm() {
         {/* Logo y título */}
         <div className="text-center mb-8">
           <div className="flex justify-center mb-4">
-            <div className="p-4 rounded-2xl bg-leather text-leather-foreground">
-              <Lock className="w-12 h-12 text-white" />
-            </div>
+            <IconBadge tone="leather" size="xl">
+              <Lock />
+            </IconBadge>
           </div>
           <h1 className="text-4xl font-black uppercase text-foreground mb-2">
             Acceso Administrativo

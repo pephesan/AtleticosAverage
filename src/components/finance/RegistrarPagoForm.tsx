@@ -13,6 +13,7 @@ import { addPayment, getPlayers, getPaymentConcepts } from '@/lib/supabase-queri
 import { ArrowLeft, Lock } from 'lucide-react';
 import Link from 'next/link';
 import { useAuth } from '@/hooks/useAuth';
+import { IconBadge } from '@/components/IconBadge';
 
 export function RegistrarPagoForm() {
   const { isAuthenticated, isLoading: authLoading } = useAuth();
@@ -114,9 +115,9 @@ export function RegistrarPagoForm() {
         <Card className="border-0 shadow-xl bg-card backdrop-blur-xl">
           <CardContent className="py-16 text-center">
             <div className="flex justify-center mb-4">
-              <div className="p-4 rounded-2xl bg-clay text-clay-foreground">
-                <Lock className="w-12 h-12 text-white" />
-              </div>
+              <IconBadge tone="clay" size="xl">
+                <Lock />
+              </IconBadge>
             </div>
             <h3 className="text-2xl font-bold mb-2">Acceso Restringido</h3>
             <p className="text-muted-foreground mb-6">

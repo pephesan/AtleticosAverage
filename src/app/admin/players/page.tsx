@@ -3,8 +3,10 @@ import Link from 'next/link';
 import { getPlayers, getPlayerStats } from '@/lib/supabase-queries';
 import { Card, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { Users, ArrowLeft } from 'lucide-react';
+import { ArrowLeft } from 'lucide-react';
 import { RosterManager } from '@/components/admin/RosterManager';
+import { IconBadge } from '@/components/IconBadge';
+import { HelmetIcon } from '@/components/icons/baseball';
 
 export const dynamic = 'force-dynamic';
 
@@ -26,9 +28,9 @@ export default async function AdminPlayersPage() {
               </Button>
             </Link>
             <div className="flex items-center gap-3 mb-2">
-              <div className="p-3 rounded-2xl bg-leather text-leather-foreground">
-                <Users className="w-8 h-8" />
-              </div>
+              <IconBadge tone="leather" size="lg">
+                <HelmetIcon />
+              </IconBadge>
               <h1 className="text-4xl md:text-5xl font-black uppercase text-foreground">
                 Gestión de Jugadores
               </h1>
