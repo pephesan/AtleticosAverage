@@ -92,7 +92,7 @@ export function RegistrarPagoForm() {
       <div className="container mx-auto p-6 max-w-2xl">
         <div className="flex items-center justify-center min-h-[400px]">
           <div className="text-center">
-            <div className="w-16 h-16 border-4 border-blue-500 border-t-transparent rounded-full animate-spin mx-auto mb-4"></div>
+            <div className="w-16 h-16 border-4 border-primary border-t-transparent rounded-full animate-spin mx-auto mb-4"></div>
             <p className="text-muted-foreground">Verificando acceso...</p>
           </div>
         </div>
@@ -111,10 +111,10 @@ export function RegistrarPagoForm() {
           </Link>
         </Button>
 
-        <Card className="border-0 shadow-xl bg-white/80 dark:bg-slate-900/80 backdrop-blur-xl">
+        <Card className="border-0 shadow-xl bg-card backdrop-blur-xl">
           <CardContent className="py-16 text-center">
             <div className="flex justify-center mb-4">
-              <div className="p-4 rounded-2xl bg-gradient-to-br from-orange-500 to-red-500">
+              <div className="p-4 rounded-2xl bg-clay text-clay-foreground">
                 <Lock className="w-12 h-12 text-white" />
               </div>
             </div>
@@ -128,7 +128,7 @@ export function RegistrarPagoForm() {
                   Volver a Finanzas
                 </Link>
               </Button>
-              <Button asChild className="bg-gradient-to-r from-blue-500 to-cyan-500">
+              <Button asChild className="font-display uppercase tracking-wider">
                 <Link href="/login">
                   Iniciar Sesión
                 </Link>

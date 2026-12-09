@@ -32,7 +32,7 @@ export function StatsRankings({ players, playerStats }: { players: PlayerDB[], p
                       <p className="text-sm text-muted-foreground">{player.position}</p>
                     </div>
                   </div>
-                  <span className="text-2xl font-bold text-blue-600 dark:text-blue-400">
+                  <span className="text-2xl font-bold text-primary">
                     {player.stats?.home_runs || 0}
                   </span>
                 </div>
@@ -66,7 +66,7 @@ export function StatsRankings({ players, playerStats }: { players: PlayerDB[], p
                       <p className="text-sm text-muted-foreground">{player.position}</p>
                     </div>
                   </div>
-                  <span className="text-2xl font-bold text-green-600 dark:text-green-400">
+                  <span className="text-2xl font-bold text-win">
                     .{((player.stats?.batting_average || 0) * 1000).toFixed(0)}
                   </span>
                 </div>

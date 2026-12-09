@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <!-- Favicon PROVISIONAL de Atléticos Zapopan: pelota con costuras y "AZ" -->
+  <circle cx="32" cy="32" r="30" fill="#F7F3EA" stroke="#1D2A4D" stroke-width="3"/>
+  <path d="M15 9c5 6 7.5 14 7.5 23S20 49 15 55" fill="none" stroke="#C8342B" stroke-width="3" stroke-dasharray="4 3"/>
+  <path d="M49 9c-5 6-7.5 14-7.5 23S44 49 49 55" fill="none" stroke="#C8342B" stroke-width="3" stroke-dasharray="4 3"/>
+  <text x="32" y="40" text-anchor="middle" font-family="Oswald, Impact, 'Arial Narrow', sans-serif" font-weight="700" font-size="22" fill="#1F6B3A">AZ</text>
+</svg>

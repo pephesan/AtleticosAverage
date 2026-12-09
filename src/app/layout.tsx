@@ -1,17 +1,37 @@
 // src/app/layout.tsx
 import type { Metadata } from "next";
-import { Inter } from "next/font/google";
+import { Inter, Oswald, Share_Tech_Mono, Yellowtail } from "next/font/google";
 import Script from "next/script";
 import "./globals.css";
 import { Navbar } from "@/components/Navbar";
 import { ThemeProvider } from "@/components/ThemeProvider";
 import { Analytics } from "./analytics";
+import { TEAM } from "@/lib/team";
 
-const inter = Inter({ subsets: ["latin"] });
+// Texto general
+const body = Inter({ subsets: ["latin"], variable: "--font-body" });
+// Títulos: condensada y robusta
+const heading = Oswald({ subsets: ["latin"], variable: "--font-heading" });
+// Números y resultados: estilo marcador
+const scoreboard = Share_Tech_Mono({
+  subsets: ["latin"],
+  weight: "400",
+  variable: "--font-scoreboard",
+});
+// Nombre del equipo: cursiva de jersey
+const jersey = Yellowtail({
+  subsets: ["latin"],
+  weight: "400",
+  variable: "--font-jersey",
+});
 
 export const metadata: Metadata = {
-  title: "Atléticos Average - Baseball Stats",
-  description: "Estadísticas del equipo de baseball Atléticos",
+  title: {
+    default: TEAM.name,
+    template: `%s · ${TEAM.name}`,
+  },
+  description: `${TEAM.tagline}: roster, calendario, resultados, estadísticas y pagos de ${TEAM.name}.`,
+  applicationName: TEAM.name,
 };
 
 const GA_TRACKING_ID = process.env.NEXT_PUBLIC_GA_ID;
@@ -48,7 +68,7 @@ export default function RootLayout({
           </>
         )}
       </head>
-      <body className={inter.className}>
+      <body className={`${body.variable} ${heading.variable} ${scoreboard.variable} ${jersey.variable}`}>
         <ThemeProvider
           attribute="class"
           defaultTheme="system"
@@ -56,7 +76,7 @@ export default function RootLayout({
           disableTransitionOnChange
         >
           <Navbar />
-          <main className="min-h-screen bg-gradient-to-br from-slate-50 to-slate-100 dark:from-slate-950 dark:to-slate-900">
+          <main className="min-h-screen bg-background">
             {children}
           </main>
         </ThemeProvider>

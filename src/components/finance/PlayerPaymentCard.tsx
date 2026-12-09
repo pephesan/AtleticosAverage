@@ -43,23 +43,23 @@ export function PlayerPaymentCard({
   
   const statusConfig = {
     complete: {
-      bg: 'bg-green-50 dark:bg-green-950/20',
-      border: 'border-green-200 dark:border-green-800',
-      badge: 'bg-green-500',
+      bg: 'bg-win/10 ',
+      border: 'border-win/30 ',
+      badge: 'bg-win',
       icon: '✓',
       text: 'Completo',
     },
     partial: {
-      bg: 'bg-yellow-50 dark:bg-yellow-950/20',
-      border: 'border-yellow-200 dark:border-yellow-800',
-      badge: 'bg-yellow-500',
+      bg: 'bg-gold/10 ',
+      border: 'border-gold/30 ',
+      badge: 'bg-gold',
       icon: '⚠',
       text: 'Parcial',
     },
     pending: {
-      bg: 'bg-orange-50 dark:bg-orange-950/20',
-      border: 'border-orange-200 dark:border-orange-800',
-      badge: 'bg-orange-500',
+      bg: 'bg-clay/10 ',
+      border: 'border-clay/30 ',
+      badge: 'bg-clay',
       icon: '⏳',
       text: 'Pendiente',
     },
@@ -100,21 +100,21 @@ export function PlayerPaymentCard({
 
         {/* Resumen de Pago */}
         <div className="grid grid-cols-3 gap-4 mb-3">
-          <div className="p-3 rounded-xl bg-white/50 dark:bg-slate-800/50">
+          <div className="p-3 rounded-xl bg-card">
             <p className="text-xs text-muted-foreground mb-1">Total</p>
-            <p className="text-xl font-black text-blue-600 dark:text-blue-400">
+            <p className="text-xl font-black text-primary">
               ${amountPerPlayer.toLocaleString()}
             </p>
           </div>
-          <div className="p-3 rounded-xl bg-white/50 dark:bg-slate-800/50">
+          <div className="p-3 rounded-xl bg-card">
             <p className="text-xs text-muted-foreground mb-1">Pagado</p>
-            <p className="text-xl font-black text-green-600 dark:text-green-400">
+            <p className="text-xl font-black text-win">
               ${totalPaid.toLocaleString()}
             </p>
           </div>
-          <div className="p-3 rounded-xl bg-white/50 dark:bg-slate-800/50">
+          <div className="p-3 rounded-xl bg-card">
             <p className="text-xs text-muted-foreground mb-1">Debe</p>
-            <p className="text-xl font-black text-orange-600 dark:text-orange-400">
+            <p className="text-xl font-black text-clay">
               ${amountDue.toLocaleString()}
             </p>
           </div>
@@ -129,7 +129,7 @@ export function PlayerPaymentCard({
             {payments.map((payment) => (
               <div
                 key={payment.id}
-                className="flex items-center justify-between p-3 rounded-lg bg-white dark:bg-slate-800 border"
+                className="flex items-center justify-between p-3 rounded-lg bg-card border"
               >
                 <div>
                   <p className="font-semibold text-sm">
@@ -156,7 +156,7 @@ export function PlayerPaymentCard({
         {isActive && amountDue > 0 && (
           <Button
             size="sm"
-            className="w-full mt-3 gap-2 bg-gradient-to-r from-blue-500 to-cyan-500 hover:from-blue-600 hover:to-cyan-600"
+            className="w-full mt-3 gap-2 font-display uppercase tracking-wider"
             asChild
           >
             <Link href={`/finanzas/registrar-pago?concepto=${conceptId}&jugador=${player.id}`}>

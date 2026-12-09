@@ -1,18 +1,55 @@
 // src/app/page.tsx
 import { getPlayers, getPlayerStats, getTeamStats, getGames } from '@/lib/supabase-queries';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { Badge } from '@/components/ui/badge';
+import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import Link from 'next/link';
-import { Trophy, TrendingUp, Users, Target, Zap, Star, ArrowRight } from 'lucide-react';
+import { ArrowRight, DollarSign, Star } from 'lucide-react';
+import { BaseballIcon, BatIcon, DiamondIcon, HelmetIcon } from '@/components/icons/baseball';
+import { TEAM } from '@/lib/team';
+import { cn } from '@/lib/utils';
+import type { GameDB } from '@/types';
 
 export const dynamic = 'force-dynamic';
+
+// Promedio estilo béisbol: .312 / 1.000
+const formatAvg = (avg: number) => avg.toFixed(3).replace(/^0/, '');
+
+const formatGameDate = (date: string) =>
+  new Date(`${date}T00:00:00`).toLocaleDateString('es-MX', { day: 'numeric', month: 'short' });
+
+function SectionHeader({
+  icon,
+  title,
+  description,
+  action,
+}: {
+  icon: React.ReactNode;
+  title: string;
+  description: string;
+  action?: React.ReactNode;
+}) {
+  return (
+    <div className="flex flex-wrap items-end justify-between gap-4 mb-5">
+      <div className="flex items-center gap-3">
+        <div className="flex h-12 w-12 items-center justify-center rounded-full bg-leather text-leather-foreground ring-4 ring-chalk shadow">
+          {icon}
+        </div>
+        <div>
+          <h2 className="text-2xl md:text-3xl font-bold uppercase leading-none">{title}</h2>
+          <p className="text-sm text-muted-foreground mt-1">{description}</p>
+          <div className="stitch-divider w-28 mt-2" aria-hidden="true" />
+        </div>
+      </div>
+      {action}
+    </div>
+  );
+}
 
 export default async function Home() {
   const players = await getPlayers();
   const playerStats = await getPlayerStats();
   const teamStats = await getTeamStats();
-  const games = await getGames();
+  const games: GameDB[] = await getGames();
 
   if (!teamStats) {
     return (
@@ -22,338 +59,254 @@ export default async function Home() {
     );
   }
 
-  // Calcular racha actual
-  const recentGames = games.slice(0, 5);
-  const currentStreak = recentGames.reduce((streak, game, index) => {
-    if (index === 0) return game.result === 'W' ? 1 : 0;
-    if (game.result === recentGames[0].result && game.result === 'W') return streak + 1;
-    return streak;
-  }, 0);
+  // Juegos ya jugados, del más reciente al más antiguo
+  const playedGames = games.filter((game) => game.result !== null);
+  const lastGames = playedGames.slice(0, 5);
+
+  // Racha: resultados iguales consecutivos desde el último juego
+  const streakType = playedGames[0]?.result ?? null;
+  let streakCount = 0;
+  for (const game of playedGames) {
+    if (game.result !== streakType) break;
+    streakCount++;
+  }
+  const streakLabel = streakType ? `${streakCount}${streakType === 'T' ? 'E' : streakType}` : '—';
 
   // Top 3 bateadores
-  const topBatters = playerStats
+  const topBatters = [...playerStats]
     .sort((a, b) => b.batting_average - a.batting_average)
     .slice(0, 3)
-    .map((stat) => {
-      const player = players.find((p) => p.id === stat.player_id);
-      return { ...stat, player };
-    });
+    .map((stat) => ({ ...stat, player: players.find((p) => p.id === stat.player_id) }));
 
-  // Win percentage
-  const winPercentage = teamStats.wins / (teamStats.wins + teamStats.losses);
+  const gamesDecided = teamStats.wins + teamStats.losses;
+  const winPercentage = gamesDecided > 0 ? teamStats.wins / gamesDecided : 0;
+
+  const scoreboardCells = [
+    { label: 'Récord', value: `${teamStats.wins}-${teamStats.losses}`, note: `${formatAvg(winPercentage)} PCT` },
+    { label: 'AVG', value: formatAvg(teamStats.team_batting_average), note: 'Equipo' },
+    { label: 'Racha', value: streakLabel, note: 'Actual' },
+    { label: 'Roster', value: String(players.length), note: 'Jugadores' },
+  ];
+
+  const quickActions = [
+    { href: '/players', title: 'Jugadores', description: 'Ver roster completo', icon: HelmetIcon, tone: 'bg-leather text-leather-foreground' },
+    { href: '/games', title: 'Juegos', description: 'Calendario y resultados', icon: DiamondIcon, tone: 'bg-field text-field-foreground' },
+    { href: '/stats', title: 'Estadísticas', description: 'Análisis detallado', icon: BatIcon, tone: 'bg-gold text-gold-foreground' },
+    { href: '/finanzas', title: 'Finanzas', description: 'Control de pagos', icon: DollarSign, tone: 'bg-clay text-clay-foreground' },
+  ];
+
+  const cardTilt = ['-rotate-1', 'rotate-1', '-rotate-1'];
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-slate-50 via-blue-50 to-cyan-50 dark:from-slate-950 dark:via-blue-950 dark:to-cyan-950">
-      <div className="container mx-auto px-4 py-8 space-y-8">
-        
-        {/* Hero Section */}
-        <div className="mb-4">
-          <p className="text-muted-foreground">Temporada 2026</p>
-        </div>
+    <div className="container mx-auto px-4 py-8 space-y-12">
 
-        {/* Stats Grid */}
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-          
-          {/* Récord Card */}
-          <Card className="relative overflow-hidden border-0 shadow-xl bg-gradient-to-br from-green-500 to-emerald-600 text-white hover:scale-105 transition-transform duration-300">
-            <div className="absolute top-0 right-0 w-32 h-32 bg-white/10 rounded-full -mr-16 -mt-16" />
-            <CardHeader className="relative z-10">
-              <div className="flex items-center justify-between">
-                <Trophy className="w-10 h-10 opacity-80" />
-                <Badge variant="secondary" className="bg-white/20 text-white border-0">
-                  {(winPercentage * 100).toFixed(0)}%
-                </Badge>
-              </div>
-              <CardTitle className="text-5xl font-black mt-4">
-                {teamStats.wins}-{teamStats.losses}
-              </CardTitle>
-              <CardDescription className="text-green-100 text-base font-medium">
-                Récord General
-              </CardDescription>
-            </CardHeader>
-          </Card>
-
-          {/* Promedio Card */}
-          <Card className="relative overflow-hidden border-0 shadow-xl bg-gradient-to-br from-blue-500 to-indigo-600 text-white hover:scale-105 transition-transform duration-300">
-            <div className="absolute top-0 right-0 w-32 h-32 bg-white/10 rounded-full -mr-16 -mt-16" />
-            <CardHeader className="relative z-10">
-              <div className="flex items-center justify-between">
-                <Target className="w-10 h-10 opacity-80" />
-                <Badge variant="secondary" className="bg-white/20 text-white border-0">
-                  Top 5
-                </Badge>
-              </div>
-              <CardTitle className="text-5xl font-black mt-4">
-                .{(teamStats.team_batting_average * 1000).toFixed(0)}
-              </CardTitle>
-              <CardDescription className="text-blue-100 text-base font-medium">
-                Promedio del Equipo
-              </CardDescription>
-            </CardHeader>
-          </Card>
-
-          {/* Racha Card */}
-          <Card className="relative overflow-hidden border-0 shadow-xl bg-gradient-to-br from-orange-500 to-red-600 text-white hover:scale-105 transition-transform duration-300">
-            <div className="absolute top-0 right-0 w-32 h-32 bg-white/10 rounded-full -mr-16 -mt-16" />
-            <CardHeader className="relative z-10">
-              <div className="flex items-center justify-between">
-                <Zap className="w-10 h-10 opacity-80" />
-                <Badge variant="secondary" className="bg-white/20 text-white border-0">
-                  Actual
-                </Badge>
-              </div>
-              <CardTitle className="text-5xl font-black mt-4">
-                {currentStreak}W
-              </CardTitle>
-              <CardDescription className="text-orange-100 text-base font-medium">
-                Racha de Victorias
-              </CardDescription>
-            </CardHeader>
-          </Card>
-
-          {/* Jugadores Card */}
-          <Card className="relative overflow-hidden border-0 shadow-xl bg-gradient-to-br from-purple-500 to-pink-600 text-white hover:scale-105 transition-transform duration-300">
-            <div className="absolute top-0 right-0 w-32 h-32 bg-white/10 rounded-full -mr-16 -mt-16" />
-            <CardHeader className="relative z-10">
-              <div className="flex items-center justify-between">
-                <Users className="w-10 h-10 opacity-80" />
-                <Badge variant="secondary" className="bg-white/20 text-white border-0">
-                  Activos
-                </Badge>
-              </div>
-              <CardTitle className="text-5xl font-black mt-4">
-                {players.length}
-              </CardTitle>
-              <CardDescription className="text-purple-100 text-base font-medium">
-                Jugadores en Roster
-              </CardDescription>
-            </CardHeader>
-          </Card>
-        </div>
-
-        {/* Top Performers */}
-        <Card className="border-0 shadow-xl bg-white/80 dark:bg-slate-900/80 backdrop-blur-xl">
-          <CardHeader>
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-3">
-                <div className="p-3 rounded-2xl bg-gradient-to-br from-yellow-400 to-orange-500">
-                  <Star className="w-6 h-6 text-white" />
-                </div>
-                <div>
-                  <CardTitle className="text-2xl">Top Bateadores</CardTitle>
-                  <CardDescription>Los mejores 3 de la temporada</CardDescription>
-                </div>
-              </div>
-              <Button asChild variant="ghost" className="gap-2">
-                <Link href="/players">
-                  Ver Todos
-                  <ArrowRight className="w-4 h-4" />
-                </Link>
-              </Button>
-            </div>
-          </CardHeader>
-          <CardContent>
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-              {topBatters.map((batter, index) => (
-  <div
-    key={batter.player_id}
-    className="relative group"
-  >
-    <div className="absolute inset-0 bg-gradient-to-r from-blue-500/20 to-cyan-500/20 rounded-2xl blur-xl group-hover:blur-2xl transition-all" />
-    <Card className="relative border-2 hover:border-blue-500 transition-all hover:shadow-2xl">
-      <CardHeader>
-        <div className="flex items-start justify-between">
-          <div className="flex items-center gap-3">
-            {/* TODOS CON EL MISMO COLOR */}
-            <div className="w-16 h-16 rounded-2xl flex items-center justify-center font-black text-2xl text-white bg-gradient-to-br from-blue-500 to-cyan-500">
-              {batter.player?.number}
-            </div>
-            <div>
-              <h3 className="font-bold text-lg">{batter.player?.name}</h3>
-              <p className="text-sm text-muted-foreground">{batter.player?.position}</p>
-            </div>
+      {/* Pizarra del estadio */}
+      <section className="scoreboard-panel rounded-xl border-4 border-leather shadow-xl overflow-hidden">
+        <div className="flex flex-wrap items-center justify-between gap-3 px-6 py-4 border-b-2 border-scoreboard-line">
+          <div className="flex items-baseline gap-3">
+            <h1 className="font-script text-5xl md:text-6xl text-chalk -rotate-2 drop-shadow-[0_3px_0_var(--stitch)]">
+              {TEAM.shortName}
+            </h1>
+            <span className="font-display text-sm uppercase tracking-[0.35em] text-scoreboard-muted">
+              {TEAM.city.split(',')[0]}
+            </span>
           </div>
-          {index === 0 && (
-            <Badge className="bg-yellow-500 text-white border-0">
-              👑 Líder
-            </Badge>
-          )}
+          <span className="font-display text-sm uppercase tracking-[0.3em] text-scoreboard-muted">
+            Temporada 2026
+          </span>
         </div>
-      </CardHeader>
-      <CardContent>
-  <div className="grid grid-cols-3 gap-4 text-center">
-    <div>
-      <p className="text-2xl font-black text-blue-600 dark:text-blue-400">
-        .{(batter.batting_average * 1000).toFixed(0)}
-      </p>
-      <p className="text-xs text-muted-foreground">AVG</p>
-    </div>
-    <div>
-      <p className="text-2xl font-black text-blue-600 dark:text-blue-400">
-        {batter.home_runs}
-      </p>
-      <p className="text-xs text-muted-foreground">HR</p>
-    </div>
-    <div>
-      <p className="text-2xl font-black text-blue-600 dark:text-blue-400">
-        {batter.rbi}
-      </p>
-      <p className="text-xs text-muted-foreground">RBI</p>
-    </div>
-  </div>
-</CardContent>
-    </Card>
-  </div>
-))}
-            </div>
-          </CardContent>
-        </Card>
 
-        {/* Roster Completo */}
-        <Card className="border-0 shadow-xl bg-white/80 dark:bg-slate-900/80 backdrop-blur-xl">
-          <CardHeader>
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-3">
-                <div className="p-3 rounded-2xl bg-gradient-to-br from-blue-500 to-cyan-500">
-                  <Users className="w-6 h-6 text-white" />
+        <div className="grid lg:grid-cols-[1fr_1.1fr]">
+          {/* Números grandes */}
+          <div className="grid grid-cols-2 divide-x divide-y divide-scoreboard-line border-b-2 lg:border-b-0 lg:border-r-2 border-scoreboard-line">
+            {scoreboardCells.map((cell) => (
+              <div key={cell.label} className="px-6 py-5">
+                <p className="font-display text-xs uppercase tracking-[0.3em] text-scoreboard-muted">{cell.label}</p>
+                <p className="font-scoreboard scoreboard-glow text-5xl md:text-6xl mt-1">{cell.value}</p>
+                <p className="text-xs uppercase tracking-widest text-scoreboard-muted mt-1">{cell.note}</p>
+              </div>
+            ))}
+          </div>
+
+          {/* Últimos juegos, estilo marcador */}
+          <div className="px-6 py-5">
+            <p className="font-display text-xs uppercase tracking-[0.3em] text-scoreboard-muted mb-3">Últimos juegos</p>
+            {lastGames.length === 0 ? (
+              <p className="text-scoreboard-muted">Aún no hay juegos jugados.</p>
+            ) : (
+              <table className="w-full font-scoreboard text-lg">
+                <thead>
+                  <tr className="text-xs text-scoreboard-muted uppercase tracking-widest">
+                    <th className="text-left font-normal pb-2">Fecha</th>
+                    <th className="text-left font-normal pb-2">Rival</th>
+                    <th className="w-12 text-center font-normal pb-2">Nos</th>
+                    <th className="w-12 text-center font-normal pb-2">Riv</th>
+                    <th className="w-10 pb-2" />
+                  </tr>
+                </thead>
+                <tbody>
+                  {lastGames.map((game) => (
+                    <tr key={game.id} className="border-t border-scoreboard-line">
+                      <td className="py-2 text-scoreboard-muted text-sm whitespace-nowrap">{formatGameDate(game.date)}</td>
+                      <td className="py-2 pr-2 truncate max-w-[10rem] text-chalk">
+                        {game.location === 'away' ? '@ ' : ''}{game.opponent}
+                      </td>
+                      <td className="py-2 text-center scoreboard-glow">{game.score_us}</td>
+                      <td className="py-2 text-center scoreboard-glow">{game.score_them}</td>
+                      <td className="py-2 text-right">
+                        <span
+                          className={cn(
+                            'inline-flex h-7 w-7 items-center justify-center rounded-sm text-sm font-bold',
+                            game.result === 'W' && 'bg-win text-win-foreground',
+                            game.result === 'L' && 'bg-loss text-loss-foreground',
+                            game.result === 'T' && 'bg-neutral-state text-neutral-state-foreground'
+                          )}
+                        >
+                          {game.result === 'T' ? 'E' : game.result}
+                        </span>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            )}
+          </div>
+        </div>
+      </section>
+
+      {/* Top bateadores: tarjetas coleccionables */}
+      <section>
+        <SectionHeader
+          icon={<Star className="w-6 h-6" />}
+          title="Top Bateadores"
+          description="Los mejores 3 promedios de la temporada"
+          action={
+            <Button asChild variant="ghost" className="gap-2 font-display uppercase tracking-wider">
+              <Link href="/players">
+                Ver todos
+                <ArrowRight className="w-4 h-4" />
+              </Link>
+            </Button>
+          }
+        />
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-8 px-2">
+          {topBatters.map((batter, index) => (
+            <Link
+              key={batter.player_id}
+              href={`/players/${batter.player_id}`}
+              className={cn(
+                'group block rounded-xl bg-chalk p-2.5 shadow-lg ring-1 ring-black/10 transition-transform duration-300 hover:rotate-0 hover:-translate-y-1',
+                cardTilt[index]
+              )}
+            >
+              <div className="overflow-hidden rounded-lg border-2 border-leather bg-card">
+                <div className="field-texture relative flex h-40 items-center justify-center">
+                  <span className="font-display text-8xl font-bold text-field-foreground/90 drop-shadow-[0_4px_0_rgb(0_0_0/0.25)]">
+                    {batter.player?.number}
+                  </span>
+                  {/* Lugar en forma de base */}
+                  <span className="absolute left-3 top-3 flex h-9 w-9 rotate-45 items-center justify-center bg-gold shadow">
+                    <span className="-rotate-45 font-display text-lg font-bold text-gold-foreground">{index + 1}</span>
+                  </span>
+                  <BaseballIcon className="absolute bottom-2 right-2 h-8 w-8 text-field-foreground/40 transition-transform duration-500 group-hover:rotate-180" />
                 </div>
-                <div>
-                  <CardTitle className="text-2xl">Roster Completo</CardTitle>
-                  <CardDescription>Todos los jugadores del equipo</CardDescription>
+                <div className="bg-leather px-3 py-2 text-leather-foreground">
+                  <p className="font-script text-3xl leading-tight truncate">{batter.player?.name}</p>
+                  <p className="font-display text-[11px] uppercase tracking-[0.3em] text-gold">{batter.player?.position}</p>
+                </div>
+                <div className="grid grid-cols-3 divide-x divide-border py-2 text-center">
+                  {[
+                    { label: 'AVG', value: formatAvg(batter.batting_average) },
+                    { label: 'HR', value: batter.home_runs },
+                    { label: 'RBI', value: batter.rbi },
+                  ].map((stat) => (
+                    <div key={stat.label}>
+                      <p className="font-scoreboard text-2xl">{stat.value}</p>
+                      <p className="font-display text-[11px] uppercase tracking-widest text-muted-foreground">{stat.label}</p>
+                    </div>
+                  ))}
                 </div>
               </div>
-              <Badge variant="secondary" className="text-lg px-4 py-2">
-                {players.length} Jugadores
-              </Badge>
-            </div>
-          </CardHeader>
-          <CardContent>
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
-              {players.map((player) => {
-                const stats = playerStats.find((s) => s.player_id === player.id);
-                return (
-                  <Link 
-                    key={player.id}
-                    href={`/players/${player.id}`}
-                    className="group"
-                  >
-                    <Card className="border-2 hover:border-blue-500 transition-all hover:shadow-xl cursor-pointer h-full">
-                      <CardContent className="pt-6">
-                        <div className="flex items-center gap-3 mb-4">
-                          <div className="w-14 h-14 rounded-xl flex items-center justify-center font-black text-xl text-white bg-gradient-to-br from-blue-500 to-cyan-500 group-hover:scale-110 transition-transform">
-                            {player.number}
-                          </div>
-                          <div className="flex-1 min-w-0">
-                            <h3 className="font-bold text-base truncate group-hover:text-blue-600 transition-colors">
-                              {player.name}
-                            </h3>
-                            <p className="text-sm text-muted-foreground">{player.position}</p>
-                          </div>
-                        </div>
-                        
-                        {stats ? (
-                          <div className="grid grid-cols-3 gap-2 text-center pt-3 border-t">
-                            <div>
-                              <p className="text-lg font-black text-blue-600 dark:text-blue-400">
-                                .{(stats.batting_average * 1000).toFixed(0)}
-                              </p>
-                              <p className="text-xs text-muted-foreground">AVG</p>
-                            </div>
-                            <div>
-                              <p className="text-lg font-black text-blue-600 dark:text-blue-400">
-                                {stats.home_runs}
-                              </p>
-                              <p className="text-xs text-muted-foreground">HR</p>
-                            </div>
-                            <div>
-                              <p className="text-lg font-black text-blue-600 dark:text-blue-400">
-                                {stats.rbi}
-                              </p>
-                              <p className="text-xs text-muted-foreground">RBI</p>
-                            </div>
-                          </div>
-                        ) : (
-                          <div className="text-center pt-3 border-t">
-                            <p className="text-sm text-muted-foreground">Sin estadísticas</p>
-                          </div>
-                        )}
-                      </CardContent>
-                    </Card>
-                  </Link>
-                );
-              })}
-            </div>
-          </CardContent>
-        </Card>
-
-        {/* Quick Actions */}
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-          <Link href="/players">
-            <Card className="border-0 shadow-lg hover:shadow-2xl transition-all cursor-pointer group bg-gradient-to-br from-blue-500/10 to-cyan-500/10 hover:from-blue-500/20 hover:to-cyan-500/20">
-              <CardContent className="pt-6">
-                <div className="flex items-center gap-4">
-                  <div className="p-4 rounded-2xl bg-blue-500 text-white group-hover:scale-110 transition-transform">
-                    <Users className="w-6 h-6" />
-                  </div>
-                  <div>
-                    <h3 className="font-bold text-lg">Jugadores</h3>
-                    <p className="text-sm text-muted-foreground">Ver roster completo</p>
-                  </div>
-                </div>
-              </CardContent>
-            </Card>
-          </Link>
-
-          <Link href="/games">
-            <Card className="border-0 shadow-lg hover:shadow-2xl transition-all cursor-pointer group bg-gradient-to-br from-green-500/10 to-emerald-500/10 hover:from-green-500/20 hover:to-emerald-500/20">
-              <CardContent className="pt-6">
-                <div className="flex items-center gap-4">
-                  <div className="p-4 rounded-2xl bg-green-500 text-white group-hover:scale-110 transition-transform">
-                    <Trophy className="w-6 h-6" />
-                  </div>
-                  <div>
-                    <h3 className="font-bold text-lg">Juegos</h3>
-                    <p className="text-sm text-muted-foreground">Calendario y resultados</p>
-                  </div>
-                </div>
-              </CardContent>
-            </Card>
-          </Link>
-
-          <Link href="/stats">
-            <Card className="border-0 shadow-lg hover:shadow-2xl transition-all cursor-pointer group bg-gradient-to-br from-purple-500/10 to-pink-500/10 hover:from-purple-500/20 hover:to-pink-500/20">
-              <CardContent className="pt-6">
-                <div className="flex items-center gap-4">
-                  <div className="p-4 rounded-2xl bg-purple-500 text-white group-hover:scale-110 transition-transform">
-                    <TrendingUp className="w-6 h-6" />
-                  </div>
-                  <div>
-                    <h3 className="font-bold text-lg">Estadísticas</h3>
-                    <p className="text-sm text-muted-foreground">Análisis detallado</p>
-                  </div>
-                </div>
-              </CardContent>
-            </Card>
-          </Link>
-
-          <Link href="/finanzas">
-            <Card className="border-0 shadow-lg hover:shadow-2xl transition-all cursor-pointer group bg-gradient-to-br from-orange-500/10 to-red-500/10 hover:from-orange-500/20 hover:to-red-500/20">
-              <CardContent className="pt-6">
-                <div className="flex items-center gap-4">
-                  <div className="p-4 rounded-2xl bg-orange-500 text-white group-hover:scale-110 transition-transform">
-                    <Target className="w-6 h-6" />
-                  </div>
-                  <div>
-                    <h3 className="font-bold text-lg">Finanzas</h3>
-                    <p className="text-sm text-muted-foreground">Control de pagos</p>
-                  </div>
-                </div>
-              </CardContent>
-            </Card>
-          </Link>
+            </Link>
+          ))}
         </div>
+      </section>
 
-      </div>
+      {/* Roster completo */}
+      <section>
+        <SectionHeader
+          icon={<HelmetIcon className="w-6 h-6" />}
+          title="Roster"
+          description={`${players.length} jugadores en el equipo`}
+        />
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
+          {players.map((player) => {
+            const stats = playerStats.find((s) => s.player_id === player.id);
+            return (
+              <Link key={player.id} href={`/players/${player.id}`} className="group">
+                <Card className="h-full border-2 transition-all hover:border-primary hover:shadow-lg">
+                  <CardContent className="pt-5">
+                    <div className="flex items-center gap-3 mb-4">
+                      <div className="home-plate flex h-16 w-14 shrink-0 items-start justify-center bg-leather pt-2 font-scoreboard text-2xl text-leather-foreground transition-colors group-hover:bg-primary group-hover:text-primary-foreground">
+                        {player.number}
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <h3 className="truncate font-bold text-base transition-colors group-hover:text-primary">
+                          {player.name}
+                        </h3>
+                        <p className="font-display text-xs uppercase tracking-widest text-muted-foreground">{player.position}</p>
+                      </div>
+                    </div>
+
+                    {stats ? (
+                      <div className="grid grid-cols-3 gap-2 border-t border-dashed pt-3 text-center">
+                        {[
+                          { label: 'AVG', value: formatAvg(stats.batting_average) },
+                          { label: 'HR', value: stats.home_runs },
+                          { label: 'RBI', value: stats.rbi },
+                        ].map((stat) => (
+                          <div key={stat.label}>
+                            <p className="font-scoreboard text-lg text-primary">{stat.value}</p>
+                            <p className="font-display text-[11px] uppercase tracking-widest text-muted-foreground">{stat.label}</p>
+                          </div>
+                        ))}
+                      </div>
+                    ) : (
+                      <div className="border-t border-dashed pt-3 text-center">
+                        <p className="text-sm text-muted-foreground">Sin estadísticas</p>
+                      </div>
+                    )}
+                  </CardContent>
+                </Card>
+              </Link>
+            );
+          })}
+        </div>
+      </section>
+
+      {/* Accesos rápidos */}
+      <section className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+        {quickActions.map((action) => {
+          const Icon = action.icon;
+          return (
+            <Link key={action.href} href={action.href} className="group">
+              <Card className="h-full border-2 transition-all hover:border-primary hover:shadow-lg">
+                <CardContent className="pt-6">
+                  <div className="flex items-center gap-4">
+                    <div className={cn('rounded-full p-4 ring-4 ring-chalk transition-transform group-hover:scale-110', action.tone)}>
+                      <Icon className="w-6 h-6" />
+                    </div>
+                    <div>
+                      <h3 className="font-display text-lg font-bold uppercase tracking-wide">{action.title}</h3>
+                      <p className="text-sm text-muted-foreground">{action.description}</p>
+                    </div>
+                  </div>
+                </CardContent>
+              </Card>
+            </Link>
+          );
+        })}
+      </section>
     </div>
   );
 }

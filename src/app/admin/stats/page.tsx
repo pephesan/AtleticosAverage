@@ -27,12 +27,12 @@ export default async function AdminStatsPage() {
       </div>
 
       {/* Info Banner */}
-      <div className="bg-blue-50 dark:bg-blue-950/20 border border-blue-200 dark:border-blue-800 rounded-lg p-4">
+      <div className="bg-primary/10 border border-primary/30 rounded-lg p-4">
         <div className="flex items-start gap-3">
           <span className="text-2xl">💡</span>
           <div>
-            <p className="font-semibold text-blue-800 dark:text-blue-200">Tip: Actualización de estadísticas</p>
-            <p className="text-sm text-blue-700 dark:text-blue-300 mt-1">
+            <p className="font-semibold text-primary">Tip: Actualización de estadísticas</p>
+            <p className="text-sm text-primary mt-1">
               Las métricas AVG, OBP y SLG se calculan automáticamente basadas en los valores que ingreses.
             </p>
           </div>
@@ -51,7 +51,7 @@ export default async function AdminStatsPage() {
               <CardHeader>
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-4">
-                    <div className="w-16 h-16 rounded-full bg-gradient-to-br from-blue-500 to-cyan-500 flex items-center justify-center text-white font-bold text-2xl">
+                    <div className="w-16 h-16 rounded-full bg-leather text-leather-foreground flex items-center justify-center font-bold text-2xl">
                       {player.number}
                     </div>
                     <div>

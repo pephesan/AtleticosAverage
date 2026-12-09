@@ -40,23 +40,23 @@ export function GamesCalendar({ pastGames }: { pastGames: GameDB[] }) {
               <span className="text-sm font-medium">🏠 Juegos Locales</span>
             </div>
             <div className="grid grid-cols-3 gap-2 text-center">
-              <div className="p-3 rounded-lg bg-green-100 dark:bg-green-900/20">
-                <p className="text-2xl font-bold text-green-700 dark:text-green-400">
+              <div className="p-3 rounded-lg bg-win/10">
+                <p className="text-2xl font-bold text-win">
                   {pastGames.filter(g => g.location === 'home' && g.result === 'W').length}
                 </p>
-                <p className="text-xs text-green-600 dark:text-green-500">Victorias</p>
+                <p className="text-xs text-win">Victorias</p>
               </div>
-              <div className="p-3 rounded-lg bg-red-100 dark:bg-red-900/20">
-                <p className="text-2xl font-bold text-red-700 dark:text-red-400">
+              <div className="p-3 rounded-lg bg-loss/10">
+                <p className="text-2xl font-bold text-loss">
                   {pastGames.filter(g => g.location === 'home' && g.result === 'L').length}
                 </p>
-                <p className="text-xs text-red-600 dark:text-red-500">Derrotas</p>
+                <p className="text-xs text-loss">Derrotas</p>
               </div>
-              <div className="p-3 rounded-lg bg-gray-100 dark:bg-gray-800">
-                <p className="text-2xl font-bold text-gray-700 dark:text-gray-300">
+              <div className="p-3 rounded-lg bg-muted">
+                <p className="text-2xl font-bold text-foreground">
                   {pastGames.filter(g => g.location === 'home' && g.result === 'T').length}
                 </p>
-                <p className="text-xs text-gray-600 dark:text-gray-400">Empates</p>
+                <p className="text-xs text-muted-foreground">Empates</p>
               </div>
             </div>
           </div>
@@ -67,23 +67,23 @@ export function GamesCalendar({ pastGames }: { pastGames: GameDB[] }) {
               <span className="text-sm font-medium">✈️ Juegos de Visitante</span>
             </div>
             <div className="grid grid-cols-3 gap-2 text-center">
-              <div className="p-3 rounded-lg bg-green-100 dark:bg-green-900/20">
-                <p className="text-2xl font-bold text-green-700 dark:text-green-400">
+              <div className="p-3 rounded-lg bg-win/10">
+                <p className="text-2xl font-bold text-win">
                   {pastGames.filter(g => g.location === 'away' && g.result === 'W').length}
                 </p>
-                <p className="text-xs text-green-600 dark:text-green-500">Victorias</p>
+                <p className="text-xs text-win">Victorias</p>
               </div>
-              <div className="p-3 rounded-lg bg-red-100 dark:bg-red-900/20">
-                <p className="text-2xl font-bold text-red-700 dark:text-red-400">
+              <div className="p-3 rounded-lg bg-loss/10">
+                <p className="text-2xl font-bold text-loss">
                   {pastGames.filter(g => g.location === 'away' && g.result === 'L').length}
                 </p>
-                <p className="text-xs text-red-600 dark:text-red-500">Derrotas</p>
+                <p className="text-xs text-loss">Derrotas</p>
               </div>
-              <div className="p-3 rounded-lg bg-gray-100 dark:bg-gray-800">
-                <p className="text-2xl font-bold text-gray-700 dark:text-gray-300">
+              <div className="p-3 rounded-lg bg-muted">
+                <p className="text-2xl font-bold text-foreground">
                   {pastGames.filter(g => g.location === 'away' && g.result === 'T').length}
                 </p>
-                <p className="text-xs text-gray-600 dark:text-gray-400">Empates</p>
+                <p className="text-xs text-muted-foreground">Empates</p>
               </div>
             </div>
           </div>

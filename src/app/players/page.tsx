@@ -24,23 +24,23 @@ export default async function PlayersPage() {
   const topBatterPlayer = players.find(p => p.id === topBatter?.player_id);
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-slate-50 via-blue-50 to-cyan-50 dark:from-slate-950 dark:via-blue-950 dark:to-cyan-950">
+    <div className="min-h-screen">
       <div className="container mx-auto px-4 py-8 space-y-8">
         
         {/* Header */}
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-3">
-            <div className="p-3 rounded-2xl bg-gradient-to-br from-blue-500 to-cyan-500">
+            <div className="p-3 rounded-2xl bg-leather text-leather-foreground">
               <Users className="w-6 h-6 text-white" />
             </div>
             <div>
-              <h1 className="text-3xl font-black text-slate-800 dark:text-white">
+              <h1 className="text-3xl font-black text-foreground dark:text-white">
                 Jugadores
               </h1>
               <p className="text-muted-foreground">Roster completo del equipo</p>
             </div>
           </div>
-          <Button asChild size="lg" className="gap-2 bg-gradient-to-r from-blue-500 to-cyan-500 hover:from-blue-600 hover:to-cyan-600">
+          <Button asChild size="lg" className="gap-2 font-display uppercase tracking-wider">
             <Link href="/players/new">
               + Agregar Jugador
             </Link>
@@ -49,14 +49,14 @@ export default async function PlayersPage() {
 
         {/* Stats Overview */}
         <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-          <Card className="border-0 shadow-lg bg-gradient-to-br from-blue-500/10 to-cyan-500/10">
+          <Card className="border-0 shadow-lg bg-card border-2">
             <CardContent className="pt-6">
               <div className="flex items-center gap-4">
-                <div className="p-3 rounded-xl bg-blue-500 text-white">
+                <div className="p-3 rounded-xl bg-primary text-primary-foreground">
                   <Users className="w-5 h-5" />
                 </div>
                 <div>
-                  <p className="text-3xl font-black text-blue-600 dark:text-blue-400">
+                  <p className="text-3xl font-black text-primary">
                     {totalPlayers}
                   </p>
                   <p className="text-sm text-muted-foreground">Total Jugadores</p>
@@ -65,14 +65,14 @@ export default async function PlayersPage() {
             </CardContent>
           </Card>
 
-          <Card className="border-0 shadow-lg bg-gradient-to-br from-green-500/10 to-emerald-500/10">
+          <Card className="border-0 shadow-lg bg-card border-2">
             <CardContent className="pt-6">
               <div className="flex items-center gap-4">
-                <div className="p-3 rounded-xl bg-green-500 text-white">
+                <div className="p-3 rounded-xl bg-win text-win-foreground">
                   <Target className="w-5 h-5" />
                 </div>
                 <div>
-                  <p className="text-3xl font-black text-green-600 dark:text-green-400">
+                  <p className="text-3xl font-black text-win">
                     .{(avgBattingAvg * 1000).toFixed(0)}
                   </p>
                   <p className="text-sm text-muted-foreground">Promedio Equipo</p>
@@ -81,14 +81,14 @@ export default async function PlayersPage() {
             </CardContent>
           </Card>
 
-          <Card className="border-0 shadow-lg bg-gradient-to-br from-orange-500/10 to-red-500/10">
+          <Card className="border-0 shadow-lg bg-card border-2">
             <CardContent className="pt-6">
               <div className="flex items-center gap-4">
-                <div className="p-3 rounded-xl bg-orange-500 text-white">
+                <div className="p-3 rounded-xl bg-clay text-clay-foreground">
                   <TrendingUp className="w-5 h-5" />
                 </div>
                 <div>
-                  <p className="text-3xl font-black text-orange-600 dark:text-orange-400">
+                  <p className="text-3xl font-black text-clay">
                     {totalHomeRuns}
                   </p>
                   <p className="text-sm text-muted-foreground">Home Runs Total</p>
@@ -97,14 +97,14 @@ export default async function PlayersPage() {
             </CardContent>
           </Card>
 
-          <Card className="border-0 shadow-lg bg-gradient-to-br from-yellow-500/10 to-orange-500/10">
+          <Card className="border-0 shadow-lg bg-card border-2">
             <CardContent className="pt-6">
               <div className="flex items-center gap-4">
-                <div className="p-3 rounded-xl bg-yellow-500 text-white">
+                <div className="p-3 rounded-xl bg-gold text-gold-foreground">
                   <Trophy className="w-5 h-5" />
                 </div>
                 <div>
-                  <p className="text-xl font-black text-yellow-600 dark:text-yellow-400 truncate">
+                  <p className="text-xl font-black text-clay dark:text-gold truncate">
                     {topBatterPlayer?.name || 'N/A'}
                   </p>
                   <p className="text-sm text-muted-foreground">Mejor Bateador</p>
@@ -131,13 +131,12 @@ export default async function PlayersPage() {
               >
                 <div className="relative">
                   {/* Glow effect */}
-                  <div className="absolute inset-0 bg-gradient-to-r from-blue-500/20 to-cyan-500/20 rounded-2xl blur-xl group-hover:blur-2xl transition-all opacity-0 group-hover:opacity-100" />
                   
-                  <Card className="relative border-2 hover:border-blue-500 transition-all hover:shadow-2xl h-full overflow-hidden">
+                  <Card className="relative border-2 hover:border-primary transition-all hover:shadow-2xl h-full overflow-hidden">
                     {/* Top Badge */}
                     {isTopBatter && (
                       <div className="absolute top-3 right-3 z-10">
-                        <Badge className="bg-yellow-500 text-white border-0 shadow-lg">
+                        <Badge className="bg-gold text-gold-foreground border-0 shadow-lg">
                           👑 Top
                         </Badge>
                       </div>
@@ -146,11 +145,11 @@ export default async function PlayersPage() {
                     <CardContent className="pt-6">
                       {/* Player Header */}
                       <div className="flex items-start gap-4 mb-4">
-                        <div className="w-20 h-20 rounded-2xl flex items-center justify-center font-black text-3xl text-white bg-gradient-to-br from-blue-500 to-cyan-500 group-hover:scale-110 transition-transform shadow-xl">
+                        <div className="w-20 h-20 rounded-2xl flex items-center justify-center font-black text-3xl text-leather-foreground bg-leather group-hover:scale-110 transition-transform shadow-xl">
                           {player.number}
                         </div>
                         <div className="flex-1 min-w-0 pt-2">
-                          <h3 className="font-black text-xl mb-1 group-hover:text-blue-600 transition-colors truncate">
+                          <h3 className="font-black text-xl mb-1 group-hover:text-primary transition-colors truncate">
                             {player.name}
                           </h3>
                           <Badge variant="secondary" className="font-semibold">
@@ -164,19 +163,19 @@ export default async function PlayersPage() {
                         <div className="space-y-3 pt-4 border-t">
                           <div className="grid grid-cols-3 gap-3 text-center">
                             <div>
-                              <p className="text-2xl font-black text-blue-600 dark:text-blue-400">
+                              <p className="text-2xl font-black text-primary">
                                 .{(stats.batting_average * 1000).toFixed(0)}
                               </p>
                               <p className="text-xs text-muted-foreground font-medium">AVG</p>
                             </div>
                             <div>
-                              <p className="text-2xl font-black text-blue-600 dark:text-blue-400">
+                              <p className="text-2xl font-black text-primary">
                                 {stats.home_runs}
                               </p>
                               <p className="text-xs text-muted-foreground font-medium">HR</p>
                             </div>
                             <div>
-                              <p className="text-2xl font-black text-blue-600 dark:text-blue-400">
+                              <p className="text-2xl font-black text-primary">
                                 {stats.rbi}
                               </p>
                               <p className="text-xs text-muted-foreground font-medium">RBI</p>
@@ -185,19 +184,19 @@ export default async function PlayersPage() {
 
                           <div className="grid grid-cols-3 gap-3 text-center">
                             <div>
-                              <p className="text-lg font-bold text-blue-600 dark:text-blue-400">
+                              <p className="text-lg font-bold text-primary">
                                 {stats.hits}
                               </p>
                               <p className="text-xs text-muted-foreground">H</p>
                             </div>
                             <div>
-                              <p className="text-lg font-bold text-blue-600 dark:text-blue-400">
+                              <p className="text-lg font-bold text-primary">
                                 {stats.walks}
                               </p>
                               <p className="text-xs text-muted-foreground">BB</p>
                             </div>
                             <div>
-                              <p className="text-lg font-bold text-blue-600 dark:text-blue-400">
+                              <p className="text-lg font-bold text-primary">
                                 {stats.stolen_bases}
                               </p>
                               <p className="text-xs text-muted-foreground">SB</p>
@@ -214,7 +213,7 @@ export default async function PlayersPage() {
                       <div className="mt-4 pt-4 border-t">
                         <Button 
                           variant="ghost" 
-                          className="w-full group-hover:bg-blue-500 group-hover:text-white transition-colors"
+                          className="w-full group-hover:bg-primary group-hover:text-white transition-colors"
                         >
                           Ver Detalles →
                         </Button>
@@ -229,14 +228,14 @@ export default async function PlayersPage() {
 
         {/* Empty State */}
         {players.length === 0 && (
-          <Card className="border-0 shadow-xl bg-white/80 dark:bg-slate-900/80 backdrop-blur-xl">
+          <Card className="border-0 shadow-xl bg-card backdrop-blur-xl">
             <CardContent className="py-16 text-center">
               <Users className="w-16 h-16 mx-auto text-muted-foreground mb-4" />
               <h3 className="text-xl font-bold mb-2">No hay jugadores</h3>
               <p className="text-muted-foreground mb-6">
                 Comienza agregando jugadores al roster
               </p>
-              <Button asChild size="lg" className="bg-gradient-to-r from-blue-500 to-cyan-500">
+              <Button asChild size="lg" className="font-display uppercase tracking-wider">
                 <Link href="/players/new">
                   + Agregar Primer Jugador
                 </Link>

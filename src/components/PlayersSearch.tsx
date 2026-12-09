@@ -16,7 +16,7 @@ export function PlayersSearch() {
         placeholder="Buscar jugador por nombre, número o posición..."
         value={search}
         onChange={(e) => setSearch(e.target.value)}
-        className="pl-12 h-14 text-lg border-2 focus:border-blue-500 bg-white/80 dark:bg-slate-900/80 backdrop-blur-xl shadow-lg"
+        className="pl-12 h-14 text-lg border-2 focus:border-primary bg-card backdrop-blur-xl shadow-lg"
       />
     </div>
   );

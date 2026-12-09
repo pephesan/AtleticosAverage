@@ -75,24 +75,24 @@ export default async function GamesPage() {
   const winPercentage = teamStats.wins / (teamStats.wins + teamStats.losses);
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-slate-50 via-blue-50 to-cyan-50 dark:from-slate-950 dark:via-blue-950 dark:to-cyan-950">
+    <div className="min-h-screen">
       <div className="container mx-auto px-4 py-8 space-y-8">
         
         {/* Header */}
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-3">
-            <div className="p-3 rounded-2xl bg-gradient-to-br from-green-500 to-emerald-500">
+            <div className="p-3 rounded-2xl bg-field text-field-foreground">
               <Calendar className="w-6 h-6 text-white" />
             </div>
             <div>
-              <h1 className="text-3xl font-black text-slate-800 dark:text-white">
+              <h1 className="text-3xl font-black text-foreground dark:text-white">
                 Juegos
               </h1>
               <p className="text-muted-foreground">Calendario y resultados de la temporada</p>
             </div>
           </div>
           <AuthButton>
-            <Button asChild size="lg" className="gap-2 bg-gradient-to-r from-green-500 to-emerald-500 hover:from-green-600 hover:to-emerald-600">
+            <Button asChild size="lg" className="gap-2 font-display uppercase tracking-wider">
               <Link href="/admin/games">
                 <Plus className="w-4 h-4" />
                 Agregar Juego
@@ -105,7 +105,7 @@ export default async function GamesPage() {
         <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
           
           {/* Record */}
-          <Card className="border-0 shadow-xl bg-gradient-to-br from-green-500 to-emerald-600 text-white hover:scale-105 transition-transform">
+          <Card className="border-4 border-leather shadow-lg scoreboard-panel hover:scale-105 transition-transform">
             <CardContent className="pt-6">
               <div className="flex items-center justify-between mb-2">
                 <Trophy className="w-8 h-8 opacity-80" />
@@ -116,12 +116,12 @@ export default async function GamesPage() {
               <p className="text-5xl font-black mb-1">
                 {teamStats.wins}-{teamStats.losses}
               </p>
-              <p className="text-green-100 font-medium">Récord General</p>
+              <p className="text-scoreboard-muted font-medium">Récord General</p>
             </CardContent>
           </Card>
 
           {/* Win Percentage */}
-          <Card className="border-0 shadow-xl bg-gradient-to-br from-blue-500 to-indigo-600 text-white hover:scale-105 transition-transform">
+          <Card className="border-4 border-leather shadow-lg scoreboard-panel hover:scale-105 transition-transform">
             <CardContent className="pt-6">
               <div className="flex items-center justify-between mb-2">
                 <TrendingUp className="w-8 h-8 opacity-80" />
@@ -129,15 +129,14 @@ export default async function GamesPage() {
               <p className="text-5xl font-black mb-1">
                 {(winPercentage * 100).toFixed(1)}%
               </p>
-              <p className="text-blue-100 font-medium">Efectividad</p>
+              <p className="text-scoreboard-muted font-medium">Efectividad</p>
             </CardContent>
           </Card>
 
           {/* Current Streak */}
-          <Card className={`border-0 shadow-xl text-white hover:scale-105 transition-transform ${
+          <Card className={`border-0 shadow-xl text-clay-foreground hover:scale-105 transition-transform ${
             streakType === 'W' 
-              ? 'bg-gradient-to-br from-orange-500 to-red-600' 
-              : 'bg-gradient-to-br from-slate-500 to-slate-600'
+              ? 'bg-clay text-clay-foreground'              : 'bg-leather text-leather-foreground'
           }`}>
             <CardContent className="pt-6">
               <div className="flex items-center justify-between mb-2">
@@ -149,14 +148,14 @@ export default async function GamesPage() {
               <p className="text-5xl font-black mb-1">
                 {currentStreak}{streakType}
               </p>
-              <p className={`font-medium ${streakType === 'W' ? 'text-orange-100' : 'text-slate-200'}`}>
+              <p className={`font-medium ${streakType === 'W' ? 'text-scoreboard-muted' : 'text-muted-foreground'}`}>
                 {streakType === 'W' ? 'Racha de Victorias' : 'Racha de Derrotas'}
               </p>
             </CardContent>
           </Card>
 
           {/* Next Game */}
-          <Card className="border-0 shadow-xl bg-gradient-to-br from-purple-500 to-pink-600 text-white hover:scale-105 transition-transform">
+          <Card className="border-4 border-leather shadow-lg scoreboard-panel hover:scale-105 transition-transform">
             <CardContent className="pt-6">
               <div className="flex items-center justify-between mb-2">
                 <Calendar className="w-8 h-8 opacity-80" />
@@ -166,14 +165,14 @@ export default async function GamesPage() {
                   <p className="text-2xl font-black mb-1 truncate">
                     vs {upcomingGames[0].opponent}
                   </p>
-                  <p className="text-purple-100 font-medium">
+                  <p className="text-scoreboard-muted font-medium">
                     {formatDateShort(upcomingGames[0].date)}
                   </p>
                 </>
               ) : (
                 <>
                   <p className="text-2xl font-black mb-1">Sin juegos</p>
-                  <p className="text-purple-100 font-medium">Programados</p>
+                  <p className="text-scoreboard-muted font-medium">Programados</p>
                 </>
               )}
             </CardContent>
@@ -182,14 +181,14 @@ export default async function GamesPage() {
 
         {/* Tabs Section */}
         <Tabs defaultValue="results" className="w-full">
-          <TabsList className="grid w-full grid-cols-3 lg:w-[500px] mx-auto h-12 bg-white/80 dark:bg-slate-900/80 backdrop-blur-xl border-0 shadow-lg">
-            <TabsTrigger value="results" className="data-[state=active]:bg-blue-500 data-[state=active]:text-white">
+          <TabsList className="grid w-full grid-cols-3 lg:w-[500px] mx-auto h-12 bg-card backdrop-blur-xl border-0 shadow-lg">
+            <TabsTrigger value="results" className="data-[state=active]:bg-primary data-[state=active]:text-white">
               Resultados
             </TabsTrigger>
-            <TabsTrigger value="upcoming" className="data-[state=active]:bg-blue-500 data-[state=active]:text-white">
+            <TabsTrigger value="upcoming" className="data-[state=active]:bg-primary data-[state=active]:text-white">
               Próximos
             </TabsTrigger>
-            <TabsTrigger value="calendar" className="data-[state=active]:bg-blue-500 data-[state=active]:text-white">
+            <TabsTrigger value="calendar" className="data-[state=active]:bg-primary data-[state=active]:text-white">
               Calendario
             </TabsTrigger>
           </TabsList>
@@ -199,19 +198,16 @@ export default async function GamesPage() {
             <div className="space-y-4">
               {pastGames.map((game) => (
                 <div key={game.id} className="relative group">
-                  <div className="absolute inset-0 bg-gradient-to-r from-blue-500/10 to-cyan-500/10 rounded-2xl blur-xl group-hover:blur-2xl transition-all" />
                   
-                  <Card className="relative border-2 hover:border-blue-500 transition-all hover:shadow-2xl">
+                  <Card className="relative border-2 hover:border-primary transition-all hover:shadow-2xl">
                     <CardContent className="p-6">
                       <div className="flex items-center justify-between gap-4">
                         
                         {/* Result Badge */}
                         <div className={`
-                          w-16 h-16 rounded-2xl flex items-center justify-center font-black text-2xl text-white shrink-0
-                          ${game.result === 'W' ? 'bg-gradient-to-br from-green-500 to-emerald-600' : ''}
-                          ${game.result === 'L' ? 'bg-gradient-to-br from-red-500 to-rose-600' : ''}
-                          ${game.result === 'T' ? 'bg-gradient-to-br from-slate-500 to-slate-600' : ''}
-                        `}>
+                          w-16 h-16 rounded-2xl flex items-center justify-center font-black text-2xl text-field-foreground shrink-0
+                          ${game.result === 'W' ? 'bg-field text-field-foreground' : ''}
+                          'L' 'bg-stitch                          'T' 'bg-leather text-leather-foreground'                        `}>
                           {game.result}
                         </div>
 
@@ -257,7 +253,7 @@ export default async function GamesPage() {
               ))}
 
               {pastGames.length === 0 && (
-                <Card className="border-0 shadow-xl bg-white/80 dark:bg-slate-900/80 backdrop-blur-xl">
+                <Card className="border-0 shadow-xl bg-card backdrop-blur-xl">
                   <CardContent className="py-16 text-center">
                     <Trophy className="w-16 h-16 mx-auto text-muted-foreground mb-4" />
                     <h3 className="text-xl font-bold mb-2">No hay resultados</h3>
@@ -275,14 +271,13 @@ export default async function GamesPage() {
             <div className="space-y-4">
               {upcomingGames.map((game) => (
                 <div key={game.id} className="relative group">
-                  <div className="absolute inset-0 bg-gradient-to-r from-purple-500/10 to-pink-500/10 rounded-2xl blur-xl group-hover:blur-2xl transition-all" />
                   
-                  <Card className="relative border-2 border-purple-200 dark:border-purple-800 hover:border-purple-500 transition-all hover:shadow-2xl bg-gradient-to-br from-purple-50/50 to-pink-50/50 dark:from-purple-950/20 dark:to-pink-950/20">
+                  <Card className="relative border-2 border-leather/30 hover:border-leather transition-all hover:shadow-2xl bg-card border-2">
                     <CardContent className="p-6">
                       <div className="flex items-center justify-between gap-4">
                         
                         {/* VS Badge */}
-                        <div className="w-16 h-16 rounded-2xl bg-gradient-to-br from-purple-500 to-pink-600 flex items-center justify-center shrink-0 text-white font-black text-xl shadow-lg">
+                        <div className="w-16 h-16 rounded-2xl bg-clay text-clay-foreground flex items-center justify-center shrink-0 font-black text-xl shadow-lg">
                           VS
                         </div>
 
@@ -311,7 +306,7 @@ export default async function GamesPage() {
                         </div>
 
                         {/* Status Badge */}
-                        <Badge variant="outline" className="border-purple-500 text-purple-700 dark:text-purple-300 shrink-0">
+                        <Badge variant="outline" className="border-leather text-leather shrink-0">
                           Programado
                         </Badge>
 
@@ -322,7 +317,7 @@ export default async function GamesPage() {
               ))}
 
               {upcomingGames.length === 0 && (
-                <Card className="border-0 shadow-xl bg-white/80 dark:bg-slate-900/80 backdrop-blur-xl">
+                <Card className="border-0 shadow-xl bg-card backdrop-blur-xl">
                   <CardContent className="py-16 text-center">
                     <Calendar className="w-16 h-16 mx-auto text-muted-foreground mb-4" />
                     <h3 className="text-xl font-bold mb-2">No hay juegos programados</h3>
@@ -330,7 +325,7 @@ export default async function GamesPage() {
                       Agrega el próximo juego de la temporada
                     </p>
                     <AuthButton>
-                      <Button asChild size="lg" className="bg-gradient-to-r from-purple-500 to-pink-500">
+                      <Button asChild size="lg" className="font-display uppercase tracking-wider">
                         <Link href="/admin/games">
                           <Plus className="w-4 h-4 mr-2" />
                           Agregar Juego

@@ -114,7 +114,7 @@ export function LineupSelector({ gameId, players, existingLineup, onLineupCreate
   };
 
   return (
-    <Card className="border-0 shadow-xl bg-white/80 dark:bg-slate-900/80 backdrop-blur-xl">
+    <Card className="border-0 shadow-xl bg-card backdrop-blur-xl">
       <CardHeader>
         <CardTitle className="text-2xl">Configurar Lineup</CardTitle>
         <CardDescription>
@@ -128,7 +128,7 @@ export function LineupSelector({ gameId, players, existingLineup, onLineupCreate
 
           return (
             <div key={index} className="flex items-center gap-4">
-              <div className="w-10 h-10 rounded-full bg-gradient-to-br from-blue-500 to-cyan-500 flex items-center justify-center text-white font-bold">
+              <div className="w-10 h-10 rounded-full bg-leather text-leather-foreground flex items-center justify-center font-bold">
                 {index + 1}
               </div>
 
@@ -183,7 +183,7 @@ export function LineupSelector({ gameId, players, existingLineup, onLineupCreate
           <Button 
             onClick={handleSubmit} 
             disabled={loading}
-            className="flex-1 bg-gradient-to-r from-blue-500 to-cyan-500 hover:from-blue-600 hover:to-cyan-600"
+            className="flex-1 font-display uppercase tracking-wider"
           >
             {loading ? 'Guardando...' : 'Guardar Lineup'}
           </Button>
