@@ -1,364 +1,173 @@
 // src/app/finanzas/page.tsx
-import { getPaymentConcepts, getPayments, getPlayers, getFinanceStats } from '@/lib/supabase-queries';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
+// Metas del equipo: cuánto se necesita juntar y cuánto lleva cada una.
 import Link from 'next/link';
-import { DollarSign, TrendingUp, Users, AlertCircle, Plus, CheckCircle2, XCircle } from 'lucide-react';
-import { ConceptsFilter } from '@/components/finance/ConceptsFilter';
-import { DeleteConceptButton } from '@/components/finance/DeleteConceptButton';
+import { getPaymentConcepts, getPayments, getPlayers } from '@/lib/supabase-queries';
+import { Card, CardContent } from '@/components/ui/card';
+import { Button } from '@/components/ui/button';
 import { IconBadge } from '@/components/IconBadge';
-import { HelmetIcon } from '@/components/icons/baseball';
+import { GoalProgress } from '@/components/finance/GoalProgress';
+import { Mascot } from '@/components/Mascot';
+import { daysUntil, formatDate, formatMoney, goalProgress, type Contribution, type Goal, type TeamPlayer } from '@/lib/finance';
+import { cn } from '@/lib/utils';
+import { CalendarClock, Plus, Target } from 'lucide-react';
 
 export const dynamic = 'force-dynamic';
 
-export default async function FinanzasPage({
-  searchParams,
-}: {
-  searchParams: { tipo?: string; estado?: string };
-}) {
-  const concepts = await getPaymentConcepts();
-  const payments = await getPayments();
-  const players = await getPlayers();
-  const stats = await getFinanceStats();
+function dueLabel(dueDate: string | null) {
+  if (!dueDate) return null;
+  const days = daysUntil(dueDate);
+  if (days < 0) return { text: `Venció el ${formatDate(dueDate, { day: 'numeric', month: 'short' })}`, urgent: true };
+  if (days === 0) return { text: 'Vence hoy', urgent: true };
+  if (days <= 7) return { text: `Faltan ${days} día${days === 1 ? '' : 's'}`, urgent: true };
+  return { text: `Para el ${formatDate(dueDate, { day: 'numeric', month: 'long' })}`, urgent: false };
+}
 
-  // Filtrar conceptos
-  let filteredConcepts = concepts;
+export default async function FinanzasPage({ searchParams }: { searchParams: Promise<{ ver?: string }> }) {
+  const { ver } = await searchParams;
+  const showClosed = ver === 'cerradas';
 
-  if (searchParams.tipo && searchParams.tipo !== 'all') {
-    filteredConcepts = filteredConcepts.filter((c) => c.type === searchParams.tipo);
-  }
+  const [goals, contributions, players] = (await Promise.all([getPaymentConcepts(), getPayments(), getPlayers()])) as [
+    Goal[],
+    Contribution[],
+    TeamPlayer[],
+  ];
 
-  if (searchParams.estado && searchParams.estado !== 'all') {
-    filteredConcepts = filteredConcepts.filter((c) => c.status === searchParams.estado);
-  }
+  const withProgress = goals.map((goal) => ({ goal, progress: goalProgress(goal, contributions, players) }));
+  const active = withProgress.filter((g) => g.goal.status === 'active');
+  const closed = withProgress.filter((g) => g.goal.status !== 'active');
+  const visible = showClosed ? closed : active;
 
-  // Calcular pagos por concepto
-  const conceptsWithStats = filteredConcepts.map((concept) => {
-    const conceptPayments = payments.filter((p) => p.concept_id === concept.id);
-    const totalPaid = conceptPayments.reduce((sum, p) => sum + p.amount_paid, 0);
-    const playersPaid = new Set(conceptPayments.map((p) => p.player_id)).size;
-
-    return {
-      ...concept,
-      totalPaid,
-      playersPaid,
-      paymentsCount: conceptPayments.length,
-      totalPlayers: players.length,
-      percentage: concept.total_amount > 0 ? (totalPaid / concept.total_amount) * 100 : 0,
-    };
-  });
-
-  // Calcular estado por jugador
-  const playerStats = players.map((player) => {
-    const playerPayments = payments.filter((p) => p.player_id === player.id);
-    const totalPaid = playerPayments.reduce((sum, p) => sum + p.amount_paid, 0);
-    
-    const activeConcepts = concepts.filter((c) => c.status === 'active');
-    const totalExpected = activeConcepts.reduce((sum, c) => sum + c.amount_per_player, 0);
-    
-    const paidConcepts = new Set(playerPayments.map((p) => p.concept_id));
-    const pendingAmount = activeConcepts
-      .filter((c) => !paidConcepts.has(c.id))
-      .reduce((sum, c) => sum + c.amount_per_player, 0);
-
-    return {
-      ...player,
-      totalPaid,
-      totalExpected,
-      pendingAmount,
-      status: pendingAmount === 0 ? 'al-corriente' : 'pendiente',
-    };
-  });
-
-  const playersUpToDate = playerStats.filter((p) => p.status === 'al-corriente').length;
-
-  const getTypeIcon = (type: string) => {
-    const icons: Record<string, string> = {
-      game: '🏟️',
-      uniform: '👕',
-      equipment: '⚾',
-      tournament: '🏆',
-      other: '📋',
-    };
-    return icons[type] || '📋';
-  };
+  const activeRaised = active.reduce((sum, g) => sum + g.progress.raised, 0);
+  const activeRemaining = active.reduce((sum, g) => sum + g.progress.remaining, 0);
 
   return (
-    <div className="min-h-screen">
-      <div className="container mx-auto px-4 py-8 space-y-8">
-        
-        {/* Header */}
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            <IconBadge tone="field" size="md">
-              <DollarSign />
-            </IconBadge>
-            <div>
-              <h1 className="text-3xl font-black text-foreground dark:text-white">
-                Finanzas
-              </h1>
-              <p className="text-muted-foreground">Control de aportaciones del equipo</p>
-            </div>
+    <div className="container mx-auto space-y-8 px-4 py-8">
+      {/* Encabezado */}
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <div className="flex items-center gap-3">
+          <IconBadge tone="field" size="md">
+            <Target />
+          </IconBadge>
+          <div>
+            <h1 className="text-3xl font-black uppercase">Metas del equipo</h1>
+            <p className="text-muted-foreground">Cada quien aporta lo que pueda; lo importante es llegar a la meta.</p>
           </div>
-          <Button asChild size="lg" className="gap-2 font-display uppercase tracking-wider">
-            <Link href="/finanzas/nuevo-concepto">
-              <Plus className="w-4 h-4" />
-              Nuevo Concepto
-            </Link>
-          </Button>
         </div>
-
-        {/* Stats Overview */}
-        <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-          
-          <Card className="border-4 border-leather shadow-lg scoreboard-panel hover:scale-105 transition-transform">
-            <CardContent className="pt-6">
-              <div className="flex items-center justify-between mb-2">
-                <DollarSign className="w-8 h-8 opacity-80" />
-                <Badge className="bg-white/20 border-0 text-white">
-                  ✓ Recaudado
-                </Badge>
-              </div>
-              <p className="text-5xl font-black mb-1">
-                ${stats.totalCollected.toLocaleString()}
-              </p>
-              <p className="text-scoreboard-muted font-medium">Total Recaudado</p>
-            </CardContent>
-          </Card>
-
-          <Card className="border-4 border-leather shadow-lg scoreboard-panel hover:scale-105 transition-transform">
-            <CardContent className="pt-6">
-              <div className="flex items-center justify-between mb-2">
-                <TrendingUp className="w-8 h-8 opacity-80" />
-              </div>
-              <p className="text-5xl font-black mb-1">
-                ${stats.totalExpected.toLocaleString()}
-              </p>
-              <p className="text-scoreboard-muted font-medium">Total Esperado</p>
-            </CardContent>
-          </Card>
-
-          <Card className="border-4 border-leather shadow-lg scoreboard-panel hover:scale-105 transition-transform">
-            <CardContent className="pt-6">
-              <div className="flex items-center justify-between mb-2">
-                <AlertCircle className="w-8 h-8 opacity-80" />
-              </div>
-              <p className="text-5xl font-black mb-1">
-                ${stats.totalPending.toLocaleString()}
-              </p>
-              <p className="text-scoreboard-muted font-medium">Pendiente</p>
-            </CardContent>
-          </Card>
-
-          <Card className="border-4 border-leather shadow-lg scoreboard-panel hover:scale-105 transition-transform">
-            <CardContent className="pt-6">
-              <div className="flex items-center justify-between mb-2">
-                <Users className="w-8 h-8 opacity-80" />
-              </div>
-              <p className="text-5xl font-black mb-1">
-                {playersUpToDate}/{stats.totalPlayers}
-              </p>
-              <p className="text-scoreboard-muted font-medium">Al Corriente</p>
-            </CardContent>
-          </Card>
-        </div>
-
-        {/* Conceptos de Pago */}
-        <Card className="border-0 shadow-xl bg-card backdrop-blur-xl">
-          <CardHeader>
-            <div className="flex items-center gap-3">
-              <IconBadge tone="leather" size="sm">
-                <DollarSign />
-              </IconBadge>
-              <div>
-                <CardTitle className="text-2xl">Conceptos de Pago</CardTitle>
-                <CardDescription>Aportaciones registradas</CardDescription>
-              </div>
-            </div>
-          </CardHeader>
-          <CardContent className="space-y-6">
-            {/* Filtros */}
-            <ConceptsFilter />
-
-            {/* Lista de conceptos */}
-            <div className="space-y-4">
-              {conceptsWithStats.map((concept) => (
-                <div key={concept.id} className="relative group">
-                  
-                  <Card className="relative border-2 hover:border-win transition-all hover:shadow-2xl">
-                    <CardContent className="p-6">
-                      <div className="flex items-start justify-between mb-4">
-                        <div className="flex items-center gap-3">
-                          <span className="text-3xl">{getTypeIcon(concept.type)}</span>
-                          <div>
-                            <h3 className="font-black text-xl group-hover:text-win transition-colors">
-                              {concept.name}
-                            </h3>
-                            {concept.description && (
-                              <p className="text-sm text-muted-foreground mt-1">{concept.description}</p>
-                            )}
-                          </div>
-                        </div>
-                        <div className="flex items-center gap-2 shrink-0">
-                          <Badge variant={concept.status === 'active' ? 'default' : 'secondary'}>
-                            {concept.status === 'active' ? '✓ Activo' : '✔ Completado'}
-                          </Badge>
-                          <DeleteConceptButton
-                            conceptId={concept.id}
-                            conceptName={concept.name}
-                            paymentsCount={concept.paymentsCount}
-                          />
-                        </div>
-                      </div>
-
-                      <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-4">
-                        <div className="p-3 rounded-xl bg-muted">
-                          <p className="text-xs text-muted-foreground mb-1">Total</p>
-                          <p className="text-xl font-black text-primary">
-                            ${concept.total_amount.toLocaleString()}
-                          </p>
-                        </div>
-                        <div className="p-3 rounded-xl bg-muted">
-                          <p className="text-xs text-muted-foreground mb-1">Por jugador</p>
-                          <p className="text-xl font-black text-primary">
-                            ${concept.amount_per_player.toLocaleString()}
-                          </p>
-                        </div>
-                        <div className="p-3 rounded-xl bg-muted">
-                          <p className="text-xs text-muted-foreground mb-1">Recaudado</p>
-                          <p className="text-xl font-black text-win">
-                            ${concept.totalPaid.toLocaleString()}
-                          </p>
-                        </div>
-                        <div className="p-3 rounded-xl bg-muted">
-                          <p className="text-xs text-muted-foreground mb-1">Jugadores</p>
-                          <p className="text-xl font-black text-primary">
-                            {concept.playersPaid}/{concept.totalPlayers}
-                          </p>
-                        </div>
-                      </div>
-
-                      {/* Barra de progreso */}
-                      <div className="mb-4">
-                        <div className="flex items-center justify-between text-sm text-muted-foreground mb-2">
-                          <span className="font-medium">Progreso</span>
-                          <span className="font-bold">{concept.percentage.toFixed(0)}%</span>
-                        </div>
-                        <div className="w-full bg-muted rounded-full h-3 overflow-hidden">
-                          <div
-                            className="bg-field text-field-foreground h-3 rounded-full transition-all duration-500"
-                            style={{ width: `${Math.min(concept.percentage, 100)}%` }}
-                          />
-                        </div>
-                      </div>
-
-                      <div className="flex gap-2">
-                        <Button variant="outline" size="sm" asChild className="flex-1">
-                          <Link href={`/finanzas/concepto/${concept.id}`}>
-                            Ver Detalles
-                          </Link>
-                        </Button>
-                        {concept.status === 'active' && (
-                          <Button size="sm" asChild className="flex-1 font-display uppercase tracking-wider">
-                            <Link href={`/finanzas/registrar-pago?concepto=${concept.id}`}>
-                              Registrar Pago
-                            </Link>
-                          </Button>
-                        )}
-                      </div>
-                    </CardContent>
-                  </Card>
-                </div>
-              ))}
-
-              {conceptsWithStats.length === 0 && (
-                <Card className="border-0 shadow-xl bg-card backdrop-blur-xl">
-                  <CardContent className="py-16 text-center">
-                    <DollarSign className="w-16 h-16 mx-auto text-muted-foreground mb-4" />
-                    <h3 className="text-xl font-bold mb-2">No hay conceptos</h3>
-                    <p className="text-muted-foreground mb-6">
-                      {searchParams.tipo || searchParams.estado 
-                        ? 'No hay conceptos que coincidan con los filtros' 
-                        : 'Comienza creando un nuevo concepto de pago'}
-                    </p>
-                    <Button asChild size="lg" className="font-display uppercase tracking-wider">
-                      <Link href="/finanzas/nuevo-concepto">
-                        <Plus className="w-4 h-4 mr-2" />
-                        Crear Primer Concepto
-                      </Link>
-                    </Button>
-                  </CardContent>
-                </Card>
-              )}
-            </div>
-          </CardContent>
-        </Card>
-
-        {/* Estado por Jugador */}
-        <Card className="border-0 shadow-xl bg-card backdrop-blur-xl">
-          <CardHeader>
-            <div className="flex items-center gap-3">
-              <IconBadge tone="clay" size="sm">
-                <HelmetIcon />
-              </IconBadge>
-              <div>
-                <CardTitle className="text-2xl">Estado de Cuenta</CardTitle>
-                <CardDescription>Resumen por jugador</CardDescription>
-              </div>
-            </div>
-          </CardHeader>
-          <CardContent>
-            <div className="space-y-3">
-              {playerStats
-                .sort((a, b) => b.pendingAmount - a.pendingAmount)
-                .map((player) => (
-                  <div
-                    key={player.id}
-                    className={`
-                      flex items-center justify-between p-4 rounded-xl border-2 transition-all hover:shadow-lg
-                      ${player.status === 'al-corriente' 
-                        ? 'bg-win/10 border-win/30' 
-                        : 'bg-clay/10 border-clay/30'}
-                    `}
-                  >
-                    <div className="flex items-center gap-4">
-                      <div className={`
-                        w-14 h-14 rounded-xl flex items-center justify-center font-black text-xl text-field-foreground
-                        ${player.status === 'al-corriente'                          ? 'bg-field text-field-foreground'                          : 'bg-clay text-clay-foreground'}
-                      `}>
-                        {player.number}
-                      </div>
-                      <div>
-                        <p className="font-bold text-lg">{player.name}</p>
-                        <p className="text-sm text-muted-foreground">
-                          Pagado: ${player.totalPaid.toLocaleString()}
-                        </p>
-                      </div>
-                    </div>
-
-                    <div className="flex items-center gap-4">
-                      <div className="text-right">
-                        <p className="text-xs text-muted-foreground mb-1">Pendiente</p>
-                        <p className={`text-3xl font-black ${
-                          player.pendingAmount === 0 ? 'text-win ' : 'text-clay '
-                        }`}>
-                          ${player.pendingAmount.toLocaleString()}
-                        </p>
-                      </div>
-                      {player.status === 'al-corriente' ? (
-                        <CheckCircle2 className="w-10 h-10 text-win shrink-0" />
-                      ) : (
-                        <XCircle className="w-10 h-10 text-clay shrink-0" />
-                      )}
-                    </div>
-                  </div>
-                ))}
-            </div>
-          </CardContent>
-        </Card>
-
+        <Button asChild size="lg" className="gap-2 font-display uppercase tracking-wider">
+          <Link href="/finanzas/nueva-meta">
+            <Plus className="h-4 w-4" />
+            Nueva meta
+          </Link>
+        </Button>
       </div>
+
+      {/* Resumen en marcador */}
+      <section className="scoreboard-panel grid grid-cols-1 divide-y divide-scoreboard-line overflow-hidden rounded-xl border-4 border-leather shadow-lg sm:grid-cols-3 sm:divide-x sm:divide-y-0">
+        {[
+          { label: 'Juntado', value: formatMoney(activeRaised), note: 'en metas activas' },
+          { label: 'Falta', value: formatMoney(activeRemaining), note: 'para cubrir todo' },
+          { label: 'Metas activas', value: String(active.length), note: `${closed.length} cerradas` },
+        ].map((cell) => (
+          <div key={cell.label} className="px-6 py-5">
+            <p className="font-display text-xs uppercase tracking-[0.3em] text-scoreboard-muted">{cell.label}</p>
+            <p className="font-scoreboard scoreboard-glow mt-1 text-4xl">{cell.value}</p>
+            <p className="text-xs uppercase tracking-widest text-scoreboard-muted">{cell.note}</p>
+          </div>
+        ))}
+      </section>
+
+      {/* Pestañas */}
+      <nav className="flex gap-2" aria-label="Filtrar metas">
+        {[
+          { href: '/finanzas', label: `Activas (${active.length})`, current: !showClosed },
+          { href: '/finanzas?ver=cerradas', label: `Cerradas (${closed.length})`, current: showClosed },
+        ].map((tab) => (
+          <Link
+            key={tab.href}
+            href={tab.href}
+            aria-current={tab.current ? 'page' : undefined}
+            className={cn(
+              'rounded-md border-2 px-4 py-2 font-display text-sm font-semibold uppercase tracking-wider transition-colors',
+              tab.current ? 'border-leather bg-leather text-leather-foreground' : 'border-border hover:border-primary'
+            )}
+          >
+            {tab.label}
+          </Link>
+        ))}
+      </nav>
+
+      {/* Metas */}
+      {visible.length === 0 ? (
+        <Card>
+          <CardContent className="py-16 text-center">
+            <Mascot pose={showClosed ? 'sentado' : 'atrapando'} className="mx-auto mb-4 h-32 w-auto" />
+            <h2 className="mb-2 text-xl font-bold">{showClosed ? 'No hay metas cerradas' : 'No hay metas activas'}</h2>
+            {!showClosed && (
+              <>
+                <p className="mb-6 text-muted-foreground">Crea una, por ejemplo “Mes de diciembre” por $5,000.</p>
+                <Button asChild size="lg" className="gap-2 font-display uppercase tracking-wider">
+                  <Link href="/finanzas/nueva-meta">
+                    <Plus className="h-4 w-4" />
+                    Crear meta
+                  </Link>
+                </Button>
+              </>
+            )}
+          </CardContent>
+        </Card>
+      ) : (
+        <div className="grid gap-6 lg:grid-cols-2">
+          {visible.map(({ goal, progress }) => {
+            const due = goal.status === 'active' ? dueLabel(goal.due_date) : null;
+            const names = progress.contributors.slice(0, 3).map((c) => c.player.name.split(' ')[0]);
+            const others = progress.contributors.length - names.length;
+            return (
+              <Card key={goal.id} className="border-2 shadow-md transition-all hover:border-primary hover:shadow-lg">
+                <CardContent className="space-y-4 pt-6">
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      <Link href={`/finanzas/meta/${goal.id}`} className="hover:underline">
+                        <h2 className="truncate text-2xl font-bold uppercase">{goal.name}</h2>
+                      </Link>
+                      {goal.description && <p className="text-sm text-muted-foreground">{goal.description}</p>}
+                    </div>
+                    {due && (
+                      <span
+                        className={cn(
+                          'flex shrink-0 items-center gap-1 rounded-md px-2 py-1 text-xs font-semibold',
+                          due.urgent ? 'bg-clay/15 text-clay' : 'bg-muted text-muted-foreground'
+                        )}
+                      >
+                        <CalendarClock className="h-3.5 w-3.5" />
+                        {due.text}
+                      </span>
+                    )}
+                  </div>
+
+                  <GoalProgress raised={progress.raised} goal={goal.total_amount} />
+
+                  <p className="text-sm text-muted-foreground">
+                    {progress.contributors.length === 0
+                      ? 'Nadie ha aportado todavía.'
+                      : `Aportaron: ${names.join(', ')}${others > 0 ? ` y ${others} más` : ''}`}
+                  </p>
+
+                  <div className="flex gap-2">
+                    <Button variant="outline" asChild className="flex-1">
+                      <Link href={`/finanzas/meta/${goal.id}`}>Ver aportaciones</Link>
+                    </Button>
+                    {goal.status === 'active' && (
+                      <Button asChild className="flex-1 font-display uppercase tracking-wider">
+                        <Link href={`/finanzas/meta/${goal.id}#aportar`}>Registrar aportación</Link>
+                      </Button>
+                    )}
+                  </div>
+                </CardContent>
+              </Card>
+            );
+          })}
+        </div>
+      )}
     </div>
   );
 }

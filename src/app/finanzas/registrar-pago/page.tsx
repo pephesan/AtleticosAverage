@@ -1,13 +1,12 @@
 // src/app/finanzas/registrar-pago/page.tsx
-import { Suspense } from 'react';
-import { RegistrarPagoForm } from '@/components/finance/RegistrarPagoForm';
+// Las aportaciones se registran dentro de cada meta
+import { redirect } from 'next/navigation';
 
-export const dynamic = 'force-dynamic';
-
-export default function RegistrarPagoPage() {
-  return (
-    <Suspense fallback={<div className="container mx-auto p-6">Cargando formulario...</div>}>
-      <RegistrarPagoForm />
-    </Suspense>
-  );
+export default async function OldRegisterPaymentRedirect({
+  searchParams,
+}: {
+  searchParams: Promise<{ concepto?: string }>;
+}) {
+  const { concepto } = await searchParams;
+  redirect(concepto ? `/finanzas/meta/${concepto}#aportar` : '/finanzas');
 }
