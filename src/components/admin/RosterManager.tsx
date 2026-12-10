@@ -23,6 +23,7 @@ import { EditPlayerDialog } from '@/components/admin/EditPlayerDialog';
 import { DeletePlayerDialog } from '@/components/admin/DeletePlayerDialog';
 import { addPlayers, deletePlayers, getPlayerDependencies, type NewPlayer, type PlayerDependency } from '@/lib/supabase-queries';
 import { cn } from '@/lib/utils';
+import { useAuth } from '@/hooks/useAuth';
 import type { PlayerDB, PlayerStatsDB } from '@/types';
 import { AlertTriangle, CheckCircle2, ClipboardList, Plus, Search, Trash2, UserPlus, Users, X } from 'lucide-react';
 
@@ -74,6 +75,8 @@ const formatAvg = (avg: number) => avg.toFixed(3).replace(/^0/, '');
 
 export function RosterManager({ players, stats }: { players: PlayerDB[]; stats: PlayerStatsDB[] }) {
   const router = useRouter();
+  // Borrar con historial solo para administradores con sesión iniciada
+  const { isAuthenticated } = useAuth();
   const numberInputRef = useRef<HTMLInputElement>(null);
 
   // Alta rápida
@@ -123,7 +126,7 @@ export function RosterManager({ players, stats }: { players: PlayerDB[]; stats: 
   }, [players, query]);
 
   const selectedPlayers = players.filter((p) => selected.has(p.id));
-  const wipeConfirmed = wipeHistory && wipeConfirmText.trim().toUpperCase() === 'BORRAR';
+  const wipeConfirmed = isAuthenticated && wipeHistory && wipeConfirmText.trim().toUpperCase() === 'BORRAR';
   const deletableCount = wipeConfirmed
     ? selectedPlayers.length
     : selectedPlayers.filter((p) => !dependencies.has(p.id)).length;
@@ -503,7 +506,9 @@ export function RosterManager({ players, stats }: { players: PlayerDB[]; stats: 
               Se eliminarán permanentemente junto con sus estadísticas. Esta acción no se puede deshacer.
               {dependencies.size > 0 &&
                 !wipeConfirmed &&
-                ' Los marcados con historial de juegos o pagos no se eliminarán, para no perder esos registros.'}
+                (isAuthenticated
+                  ? ' Los marcados con historial de juegos o pagos no se eliminarán, para no perder esos registros.'
+                  : ' Los marcados con historial de juegos o pagos no se eliminarán; solo un administrador puede borrarlos.')}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <ul className="max-h-48 overflow-y-auto rounded-md border text-sm">
@@ -527,7 +532,7 @@ export function RosterManager({ players, stats }: { players: PlayerDB[]; stats: 
           </ul>
 
           {/* Borrón y cuenta nueva */}
-          {dependencies.size > 0 && (
+          {dependencies.size > 0 && isAuthenticated && (
             <div className={cn('space-y-3 rounded-md border-2 p-3', wipeHistory ? 'border-loss bg-loss/5' : 'border-dashed')}>
               <label className="flex cursor-pointer items-start gap-2 text-sm">
                 <Checkbox

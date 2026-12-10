@@ -43,8 +43,8 @@ export default async function PlayersPage() {
             </div>
           </div>
           <Button asChild size="lg" className="gap-2 font-display uppercase tracking-wider">
-            <Link href="/players/new">
-              + Agregar Jugador
+            <Link href="/players/manage">
+              + Agregar o editar jugadores
             </Link>
           </Button>
         </div>

@@ -13,7 +13,7 @@ export default function AdminPage() {
       title: 'Gestión de Jugadores',
       description: 'Agregar, editar o eliminar jugadores del roster',
       icon: Users,
-      href: '/admin/players',
+      href: '/players/manage',
       tone: 'bg-leather text-leather-foreground',
     },
     {

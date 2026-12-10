@@ -19,9 +19,9 @@ export default async function PlayerDetailPage({
 }) {
   const { id } = await params;
   
-  // Redirigir rutas administrativas a la sección de admin
+  // Rutas para agregar jugadores -> página pública de gestión
   if (id === 'new' || id === 'create' || id === 'add') {
-    redirect('/admin/players');
+    redirect('/players/manage');
   }
   
   const playerId = parseInt(id);

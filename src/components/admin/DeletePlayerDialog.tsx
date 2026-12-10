@@ -20,7 +20,8 @@ export function DeletePlayerDialog({ player }: { player: PlayerDB }) {
   // Si tiene historial, se ofrece borrarlo todo (requiere escribir BORRAR)
   const [blockedBy, setBlockedBy] = useState<string[] | null>(null);
   const [confirmText, setConfirmText] = useState('');
-  const wipeConfirmed = blockedBy !== null && confirmText.trim().toUpperCase() === 'BORRAR';
+  // Borrar con historial solo para administradores con sesión iniciada
+  const wipeConfirmed = isAuthenticated && blockedBy !== null && confirmText.trim().toUpperCase() === 'BORRAR';
 
   const reset = () => {
     setErrorMessage(null);
@@ -50,9 +51,6 @@ export function DeletePlayerDialog({ player }: { player: PlayerDB }) {
     }
   };
 
-  if (!isAuthenticated) {
-    return null;
-  }
 
   return (
     <Dialog
@@ -78,22 +76,26 @@ export function DeletePlayerDialog({ player }: { player: PlayerDB }) {
         {blockedBy && (
           <div className="space-y-3 rounded-md border-2 border-loss bg-loss/5 p-3 text-sm">
             <p>
-              <strong>{player.name}</strong> tiene {blockedBy.join(', ')} registrados. Para eliminarlo hay que borrar
-              también ese historial (los juegos y conceptos de pago se conservan).
+              <strong>{player.name}</strong> tiene {blockedBy.join(', ')} registrados.
+              {isAuthenticated
+                ? ' Para eliminarlo hay que borrar también ese historial (los juegos y conceptos de pago se conservan).'
+                : ' Para no perder ese historial, solo un administrador puede eliminarlo.'}
             </p>
-            <div>
-              <label htmlFor={`wipe-${player.id}`} className="mb-1 block font-medium text-loss">
-                Escribe BORRAR para eliminarlo con todo su historial
-              </label>
-              <Input
-                id={`wipe-${player.id}`}
-                value={confirmText}
-                onChange={(e) => setConfirmText(e.target.value)}
-                placeholder="BORRAR"
-                autoComplete="off"
-                className="font-scoreboard uppercase"
-              />
-            </div>
+            {isAuthenticated && (
+              <div>
+                <label htmlFor={`wipe-${player.id}`} className="mb-1 block font-medium text-loss">
+                  Escribe BORRAR para eliminarlo con todo su historial
+                </label>
+                <Input
+                  id={`wipe-${player.id}`}
+                  value={confirmText}
+                  onChange={(e) => setConfirmText(e.target.value)}
+                  placeholder="BORRAR"
+                  autoComplete="off"
+                  className="font-scoreboard uppercase"
+                />
+              </div>
+            )}
           </div>
         )}
         {errorMessage && (
