@@ -1,5 +1,6 @@
 // src/app/page.tsx
 import { getPlayers, getPlayerStats, getTeamStats, getGames } from '@/lib/supabase-queries';
+import { Mascot } from '@/components/Mascot';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import Link from 'next/link';
@@ -103,11 +104,12 @@ export default async function Home() {
       {/* Pizarra del estadio */}
       <section className="scoreboard-panel rounded-xl border-4 border-leather shadow-xl overflow-hidden">
         <div className="flex flex-wrap items-center justify-between gap-3 px-6 py-4 border-b-2 border-scoreboard-line">
-          <div className="flex items-baseline gap-3">
+          <div className="flex items-center gap-3">
+            <Mascot pose="bateando" priority className="-my-2 h-20 w-auto md:h-24" />
             <h1 className="font-script text-5xl md:text-6xl text-chalk -rotate-2 drop-shadow-[0_3px_0_var(--stitch)]">
               {TEAM.shortName}
             </h1>
-            <span className="font-display text-sm uppercase tracking-[0.35em] text-scoreboard-muted">
+            <span className="hidden font-display text-sm uppercase tracking-[0.35em] text-scoreboard-muted sm:inline">
               {TEAM.city.split(',')[0]}
             </span>
           </div>
