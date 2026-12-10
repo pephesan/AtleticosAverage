@@ -25,13 +25,35 @@ const jersey = Yellowtail({
   variable: "--font-jersey",
 });
 
+// Dominio público del sitio: las vistas previas (WhatsApp, etc.) necesitan URLs completas.
+// En Vercel se usa el dominio de producción (o el dominio propio cuando exista).
+const siteUrl = process.env.VERCEL_PROJECT_PRODUCTION_URL
+  ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`
+  : 'http://localhost:3000';
+
+const siteDescription = `${TEAM.tagline}: roster, calendario, resultados, estadísticas y metas de ${TEAM.name}.`;
+
 export const metadata: Metadata = {
+  metadataBase: new URL(siteUrl),
   title: {
     default: TEAM.name,
     template: `%s · ${TEAM.name}`,
   },
-  description: `${TEAM.tagline}: roster, calendario, resultados, estadísticas y pagos de ${TEAM.name}.`,
+  description: siteDescription,
   applicationName: TEAM.name,
+  openGraph: {
+    type: 'website',
+    locale: 'es_MX',
+    url: '/',
+    siteName: TEAM.name,
+    title: TEAM.name,
+    description: siteDescription,
+  },
+  twitter: {
+    card: 'summary_large_image',
+    title: TEAM.name,
+    description: siteDescription,
+  },
 };
 
 const GA_TRACKING_ID = process.env.NEXT_PUBLIC_GA_ID;
