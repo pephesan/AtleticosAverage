@@ -3,13 +3,13 @@
 
 import { useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
+import { Mascot } from '@/components/Mascot';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Lock, ArrowLeft } from 'lucide-react';
+import { ArrowLeft } from 'lucide-react';
 import Link from 'next/link';
-import { IconBadge } from '@/components/IconBadge';
 
 export function LoginForm() {
   const router = useRouter();
@@ -60,9 +60,7 @@ export function LoginForm() {
         {/* Logo y título */}
         <div className="text-center mb-8">
           <div className="flex justify-center mb-4">
-            <IconBadge tone="leather" size="xl">
-              <Lock />
-            </IconBadge>
+            <Mascot pose="guino" priority className="h-32 w-auto" />
           </div>
           <h1 className="text-4xl font-black uppercase text-foreground mb-2">
             Acceso Administrativo

@@ -397,28 +397,16 @@ export async function getPaymentConcepts() {
 }
 
 export async function getPaymentConceptById(id: number) {
-  console.log('=== DEBUG getPaymentConceptById ===');
-  console.log('ID recibido:', id);
-  console.log('Tipo de ID:', typeof id);
-  
   const { data, error } = await supabase
     .from('payment_concepts')
     .select('*')
     .eq('id', id)
-    .single();
-  
-  console.log('Data:', data);
-  console.log('Error:', error);
-  console.log('Error stringified:', JSON.stringify(error, null, 2));
-  
+    .maybeSingle();
+
   if (error) {
     console.error('Error fetching payment concept:', error);
-    console.error('Error code:', error.code);
-    console.error('Error message:', error.message);
-    console.error('Error details:', error.details);
     return null;
   }
-  
   return data;
 }
 
@@ -444,11 +432,11 @@ export async function updatePaymentConcept(
   id: number,
   concept: {
     name?: string;
-    description?: string;
+    description?: string | null;
     total_amount?: number;
     amount_per_player?: number;
     status?: string;
-    due_date?: string;
+    due_date?: string | null;
   }
 ) {
   const { data, error } = await supabase
@@ -468,6 +456,14 @@ export async function deletePaymentConcept(id: number) {
     .delete()
     .eq('id', id);
   
+  if (error) throw error;
+}
+
+// Borra una meta junto con sus aportaciones
+export async function deleteGoal(id: number) {
+  const { error: paymentsError } = await supabase.from('payments').delete().eq('concept_id', id);
+  if (paymentsError) throw paymentsError;
+  const { error } = await supabase.from('payment_concepts').delete().eq('id', id);
   if (error) throw error;
 }
 
