@@ -8,7 +8,7 @@ import Link from 'next/link';
 import { Trophy, Target, Zap, Award, Crown, Plus } from 'lucide-react';
 import { TeamStatsChart } from '@/components/TeamStatsChart';
 import { IconBadge } from '@/components/IconBadge';
-import { BatIcon } from '@/components/icons/baseball';
+import { BaseballIcon, BatIcon } from '@/components/icons/baseball';
 
 export const dynamic = 'force-dynamic';
 
@@ -75,6 +75,12 @@ export default async function StatsPage() {
               <p className="text-muted-foreground">Análisis completo de rendimiento</p>
             </div>
           </div>
+          <Button asChild className="gap-2 font-display uppercase tracking-wider">
+            <Link href="/stats/pitchers">
+              <BaseballIcon />
+              Pitcheo
+            </Link>
+          </Button>
         </div>
 
         {/* Team Overview */}

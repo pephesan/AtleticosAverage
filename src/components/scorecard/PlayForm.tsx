@@ -1,5 +1,6 @@
 // src/components/scorecard/PlayForm.tsx
-// Elegir qué hizo el bateador, en lenguaje simple, y los detalles de la jugada.
+// Elegir qué hizo el bateador en dos pasos guiados (¿hit, out o llegó a base
+// sin hit? → cuál) y los detalles de la jugada, en lenguaje simple.
 'use client';
 
 import { useState } from 'react';
@@ -7,13 +8,13 @@ import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import {
   FIELDERS,
-  GROUP_LABELS,
   RESULTS,
   buildResultCode,
   getResultDef,
   type ResultGroup,
 } from '@/lib/scorecard';
 import { Chip, Stepper } from './controls';
+import { ArrowLeft, Check } from 'lucide-react';
 
 export interface PlayValues {
   code: string;
@@ -27,6 +28,28 @@ export interface RunnerOption {
   atBatId: number;
   label: string;
 }
+
+/** Paso 1: la pregunta grande, en palabras de cualquiera */
+const GROUP_CHOICES: { group: ResultGroup; title: string; examples: string; style: string }[] = [
+  {
+    group: 'hit',
+    title: 'Le pegó y llegó a base',
+    examples: 'Hit: sencillo, doble, triple o jonrón',
+    style: 'border-win bg-win/10 hover:bg-win/20',
+  },
+  {
+    group: 'out',
+    title: 'Fue out',
+    examples: 'Ponche, elevado, rola, línea...',
+    style: 'border-foreground/30 bg-muted/60 hover:bg-muted',
+  },
+  {
+    group: 'onbase',
+    title: 'Llegó a base sin hit',
+    examples: 'Base por bolas, golpeado, error...',
+    style: 'border-leather bg-leather/10 hover:bg-leather/20',
+  },
+];
 
 const GROUP_STYLE: Record<ResultGroup, string> = {
   hit: 'border-win/40 hover:border-win hover:bg-win/10 data-[selected=true]:border-win data-[selected=true]:bg-win data-[selected=true]:text-win-foreground',
@@ -61,6 +84,8 @@ export function PlayForm({
 }) {
   const start = splitCode(initial?.code);
   const [base, setBase] = useState(start.base);
+  const [group, setGroup] = useState<ResultGroup | null>(getResultDef(start.base)?.group ?? null);
+  const [editingRbis, setEditingRbis] = useState(false);
   const [fielder, setFielder] = useState<number | undefined>(start.fielder);
   const [runnersScored, setRunnersScored] = useState<number[]>(initial?.runnersScored ?? []);
   const [batterScored, setBatterScored] = useState(initial?.batterScored ?? false);
@@ -91,37 +116,68 @@ export function PlayForm({
     if (!rbiTouched && base) setRbis(suggestedRbis(base, next));
   };
 
-  const groups: ResultGroup[] = ['hit', 'out', 'onbase'];
+  const backToGroups = () => {
+    setGroup(null);
+    setBase('');
+    setFielder(undefined);
+    if (!rbiTouched) setRbis(0);
+  };
 
   return (
     <div className="space-y-5">
-      {/* 1. Qué hizo */}
-      <div className="space-y-3">
-        {groups.map((group) => (
-          <div key={group}>
-            <p className="mb-1.5 font-display text-xs font-semibold uppercase tracking-[0.2em] text-muted-foreground">
-              {GROUP_LABELS[group]}
-            </p>
-            <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
-              {RESULTS.filter((r) => r.group === group).map((r) => (
-                <button
-                  key={r.code}
-                  type="button"
-                  data-selected={base === r.code}
-                  onClick={() => chooseResult(r.code)}
-                  className={cn(
-                    'flex min-h-16 flex-col items-center justify-center rounded-lg border-2 bg-card px-2 py-2 text-center transition-colors',
-                    GROUP_STYLE[group]
-                  )}
-                >
-                  <span className="font-display text-base font-bold uppercase leading-tight">{r.label}</span>
-                  <span className="text-[11px] leading-tight opacity-75">{r.hint}</span>
-                </button>
-              ))}
-            </div>
+      {/* Paso 1: ¿qué pasó, a grandes rasgos? */}
+      {!group && (
+        <div>
+          <p className="mb-2 text-lg font-semibold">¿Qué pasó con este bateador?</p>
+          <div className="grid gap-3 sm:grid-cols-3">
+            {GROUP_CHOICES.map((choice) => (
+              <button
+                key={choice.group}
+                type="button"
+                onClick={() => setGroup(choice.group)}
+                className={cn(
+                  'flex min-h-24 flex-col items-start justify-center rounded-xl border-2 px-4 py-3 text-left transition-colors',
+                  choice.style
+                )}
+              >
+                <span className="font-display text-xl font-bold uppercase leading-tight">{choice.title}</span>
+                <span className="mt-1 text-sm text-muted-foreground">{choice.examples}</span>
+              </button>
+            ))}
           </div>
-        ))}
-      </div>
+        </div>
+      )}
+
+      {/* Paso 2: ¿cuál exactamente? */}
+      {group && (
+        <div>
+          <div className="mb-2 flex items-center gap-2">
+            <Button type="button" variant="outline" size="sm" className="gap-1.5" onClick={backToGroups}>
+              <ArrowLeft className="h-4 w-4" />
+              Atrás
+            </Button>
+            <p className="text-lg font-semibold">{GROUP_CHOICES.find((c) => c.group === group)?.title}: ¿cuál?</p>
+          </div>
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+            {RESULTS.filter((r) => r.group === group).map((r) => (
+              <button
+                key={r.code}
+                type="button"
+                data-selected={base === r.code}
+                onClick={() => chooseResult(r.code)}
+                aria-pressed={base === r.code}
+                className={cn(
+                  'flex min-h-20 flex-col items-center justify-center rounded-lg border-2 bg-card px-2 py-2 text-center transition-colors',
+                  GROUP_STYLE[group]
+                )}
+              >
+                <span className="font-display text-lg font-bold uppercase leading-tight">{r.label}</span>
+                <span className="text-xs leading-tight opacity-75">{r.hint}</span>
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
 
       {/* 2. Detalles: solo aparecen después de elegir */}
       {def && (
@@ -129,7 +185,7 @@ export function PlayForm({
           {def.fielder && (
             <div>
               <p className="mb-1.5 text-sm font-medium">
-                ¿Quién la fildeó? <span className="text-muted-foreground">(opcional)</span>
+                ¿Quién de ellos la agarró? <span className="text-muted-foreground">(opcional, puedes saltarlo)</span>
               </p>
               <div className="flex flex-wrap gap-1.5">
                 {FIELDERS.map((f) => (
@@ -148,7 +204,9 @@ export function PlayForm({
 
           {mode === 'new' && runnerOptions.length > 0 && (
             <div>
-              <p className="mb-1.5 text-sm font-medium">¿Quién anotó carrera en esta jugada?</p>
+              <p className="mb-1.5 text-sm font-medium">
+                ¿Alguno de los que estaban en base llegó a home en esta jugada? <span className="text-muted-foreground">(toca a los que anotaron)</span>
+              </p>
               <div className="flex flex-wrap gap-1.5">
                 {runnerOptions.map((r) => (
                   <Chip key={r.atBatId} selected={runnersScored.includes(r.atBatId)} onClick={() => toggleRunner(r.atBatId)}>
@@ -162,16 +220,25 @@ export function PlayForm({
 
           <div className="flex flex-wrap items-end gap-x-8 gap-y-4">
             <div>
-              <p className="mb-1.5 text-sm font-medium">Carreras impulsadas (CI)</p>
-              <Stepper
-                label="carreras impulsadas"
-                value={rbis}
-                onChange={(v) => {
-                  setRbiTouched(true);
-                  setRbis(v);
-                }}
-                max={4}
-              />
+              <p className="mb-1.5 text-sm font-medium">
+                Carreras impulsadas: <span className="font-scoreboard text-base">{rbis}</span>{' '}
+                <span className="font-normal text-muted-foreground">(las carreras que entraron gracias a su batazo)</span>
+              </p>
+              {editingRbis || mode === 'edit' ? (
+                <Stepper
+                  label="carreras impulsadas"
+                  value={rbis}
+                  onChange={(v) => {
+                    setRbiTouched(true);
+                    setRbis(v);
+                  }}
+                  max={4}
+                />
+              ) : (
+                <button type="button" className="text-sm font-medium text-primary underline" onClick={() => setEditingRbis(true)}>
+                  Se calculan solas. Cambiar
+                </button>
+              )}
             </div>
 
             {mode === 'edit' && (
@@ -223,9 +290,20 @@ export function PlayForm({
               stolenBase,
             })
           }
-          className="font-display uppercase tracking-wider"
+          className="min-h-14 font-display text-lg uppercase tracking-wider sm:min-w-64"
         >
-          {saving ? 'Guardando...' : def ? `Guardar: ${def.label}` : 'Elige qué hizo el bateador'}
+          {saving ? (
+            'Guardando...'
+          ) : def ? (
+            <>
+              <Check className="mr-1.5 h-5 w-5" />
+              Guardar: {def.label}
+            </>
+          ) : group ? (
+            'Elige una opción de arriba'
+          ) : (
+            'Elige qué pasó'
+          )}
         </Button>
       </div>
     </div>

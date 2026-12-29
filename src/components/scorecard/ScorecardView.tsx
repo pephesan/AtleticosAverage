@@ -4,18 +4,23 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { Button } from '@/components/ui/button';
-import { ArrowLeft, Flag, ListOrdered } from 'lucide-react';
+import { ArrowLeft, Flag, HelpCircle, ListOrdered } from 'lucide-react';
 import {
   getAtBats,
   getGameAttendance,
   getGameById,
   getGameLineup,
   getPlayers,
+  getPitchingEvents,
   getPlayerStats,
   getSubstitutions,
+  deleteAtBat,
+  deletePitchingEvent,
+  updateAtBat,
 } from '@/lib/supabase-queries';
+import { currentOpponentInning, pitchersInOrder, pitchingLine, type PitchingEvent } from '@/lib/pitching';
 import type { AttendanceEntry, BattingStats } from '@/lib/auto-lineup';
-import { activePlayerAt, currentInning, totalRuns, type AtBat, type LineupEntry, type ScorePlayer, type Substitution } from '@/lib/scorecard';
+import { activePlayerAt, currentInning, decodeScored, isHit, runsInInning, totalRuns, type AtBat, type LineupEntry, type ScorePlayer, type Substitution } from '@/lib/scorecard';
 import { useAuth } from '@/hooks/useAuth';
 import { IconBadge } from '@/components/IconBadge';
 import { DiamondIcon } from '@/components/icons/baseball';
@@ -27,6 +32,8 @@ import { SubstitutionDialog } from './SubstitutionDialog';
 import { PlayEditor } from './PlayEditor';
 import { FinishGameDialog } from './FinishGameDialog';
 import { AttendancePanel } from './AttendancePanel';
+import { PitchingBox, PitchingPanel } from './PitchingPanel';
+import { InningChangeDialog, halfOf, type HalfSummary } from './InningChangeDialog';
 
 interface Game {
   id: number;
@@ -36,6 +43,8 @@ interface Game {
   score_us: number | null;
   score_them: number | null;
   result: 'W' | 'L' | 'T' | null;
+  winning_pitcher_id?: number | null;
+  losing_pitcher_id?: number | null;
 }
 
 type RosterPlayer = ScorePlayer & { position?: string; secondary_positions?: string[] | null };
@@ -50,6 +59,12 @@ export function ScorecardView({ gameId }: { gameId: string }) {
   const [substitutions, setSubstitutions] = useState<Substitution[]>([]);
   const [attendance, setAttendance] = useState<AttendanceEntry[]>([]);
   const [stats, setStats] = useState<BattingStats[]>([]);
+  const [pitching, setPitching] = useState<PitchingEvent[]>([]);
+  // Quién batea ahora: nosotros (anotar turnos) o el rival (anotar pitcheo)
+  const [side, setSide] = useState<'us' | 'them'>('us');
+  // Pantalla de cambio de entrada al tercer out
+  const [halfEnd, setHalfEnd] = useState<{ side: 'us' | 'them'; inning: number } | null>(null);
+  const sideChosen = useRef(false);
   const [loading, setLoading] = useState(true);
 
   const [editingLineup, setEditingLineup] = useState(false);
@@ -62,7 +77,7 @@ export function ScorecardView({ gameId }: { gameId: string }) {
   // Recarga los datos sin mostrar la pantalla de carga (solo la primera vez)
   const loadData = useCallback(async () => {
     try {
-      const [gameData, lineupData, atBatsData, playersData, substitutionsData, attendanceData, statsData] =
+      const [gameData, lineupData, atBatsData, playersData, substitutionsData, attendanceData, statsData, pitchingData] =
         await Promise.all([
           getGameById(id),
           getGameLineup(id),
@@ -71,6 +86,7 @@ export function ScorecardView({ gameId }: { gameId: string }) {
           getSubstitutions(id),
           getGameAttendance(id),
           getPlayerStats(),
+          getPitchingEvents(id),
         ]);
       setGame(gameData);
       setLineup(lineupData as LineupEntry[]);
@@ -79,6 +95,17 @@ export function ScorecardView({ gameId }: { gameId: string }) {
       setSubstitutions(substitutionsData as Substitution[]);
       setAttendance(attendanceData as AttendanceEntry[]);
       setStats(statsData as BattingStats[]);
+      setPitching(pitchingData as PitchingEvent[]);
+
+      // La primera vez, empezar con el equipo al que le toca batear.
+      // El visitante batea primero en cada inning.
+      if (!sideChosen.current && gameData) {
+        sideChosen.current = true;
+        const ours = currentInning(atBatsData as AtBat[]);
+        const theirs = currentOpponentInning(pitchingData as PitchingEvent[]);
+        const weBatFirst = gameData.location === 'away';
+        setSide(weBatFirst ? (ours <= theirs ? 'us' : 'them') : theirs <= ours ? 'them' : 'us');
+      }
     } catch (error) {
       console.error('Error cargando el scorecard:', error);
     } finally {
@@ -126,7 +153,57 @@ export function ScorecardView({ gameId }: { gameId: string }) {
     .map((a) => players.find((p) => p.id === a.player_id))
     .filter((p): p is RosterPlayer => !!p);
 
+  // Pitcher por defecto: el que juega de P en el lineup
+  const lineupPitcher = lineup.find((l) => activePlayerAt(lineup, substitutions, l.batting_order, 1)?.position === 'P');
+  const gamePitchers = pitchersInOrder(pitching)
+    .map((pid) => players.find((p) => p.id === pid))
+    .filter((p): p is RosterPlayer => !!p);
+
+  const weBatFirst = game.location === 'away';
+
+  // Resumen de la mitad de inning que acaba de terminar
+  const halfSummary = (end: { side: 'us' | 'them'; inning: number }): HalfSummary => {
+    if (end.side === 'them') {
+      const line = pitchingLine(pitching.filter((e) => e.inning === end.inning));
+      return { runs: line.runs, hits: line.hits, walks: line.walks + line.hitBatters, strikeouts: line.strikeouts };
+    }
+    const plays = atBats.filter((ab) => ab.inning === end.inning);
+    return {
+      runs: runsInInning(atBats, end.inning),
+      hits: plays.filter((ab) => isHit(ab.result_type)).length,
+      walks: plays.filter((ab) => ab.result_type === 'BB' || ab.result_type === 'HBP').length,
+      strikeouts: plays.filter((ab) => ab.result_type === 'K').length,
+    };
+  };
+
+  // "No fue out": quita la última jugada de esa mitad de inning y se queda del mismo lado
+  const undoHalfEnd = async (end: { side: 'us' | 'them'; inning: number }) => {
+    if (end.side === 'them') {
+      const last = pitching.filter((e) => e.inning === end.inning).sort((a, b) => b.id - a.id)[0];
+      if (last) {
+        await deletePitchingEvent(last.id);
+        setPitching(pitching.filter((e) => e.id !== last.id));
+      }
+    } else {
+      const last = atBats.filter((ab) => ab.inning === end.inning).sort((a, b) => b.id - a.id)[0];
+      if (last) {
+        await Promise.all(decodeScored(last.notes).map((abId) => updateAtBat(abId, { runs_scored: 0 })));
+        await deleteAtBat(last.id);
+        await loadData();
+      }
+    }
+    setHalfEnd(null);
+  };
+
+  const continueAfterHalf = () => {
+    if (!halfEnd) return;
+    setSide(halfEnd.side === 'us' ? 'them' : 'us');
+    setHalfEnd(null);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
   const pickCell = (inning: number, battingOrder: number) => {
+    setSide('us');
     setTarget({ inning, battingOrder });
     panelRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   };
@@ -238,6 +315,75 @@ export function ScorecardView({ gameId }: { gameId: string }) {
           )}
 
           {isAuthenticated && (
+            <details open={atBats.length === 0 && pitching.length === 0} className="rounded-lg border-2 border-primary/30 bg-primary/5 px-4 py-3">
+              <summary className="flex cursor-pointer items-center gap-2 font-display text-sm font-semibold uppercase tracking-wider">
+                <HelpCircle className="h-4 w-4" />
+                ¿Cómo se anota? Guía rápida
+              </summary>
+              <ol className="mt-3 list-decimal space-y-1.5 pl-5 text-sm">
+                <li>
+                  Arriba eliges <strong>quién está bateando</strong>: Atléticos o el rival. Al tercer out la app cambia sola de lado.
+                </li>
+                <li>
+                  <strong>Cuando batea Atléticos</strong>, la app ya te dice quién batea. Toca lo que pasó (hit, out o llegó a base sin
+                  hit), luego cuál fue, y toca el botón <strong>Guardar</strong>.
+                </li>
+                <li>
+                  <strong>Cuando batea el rival</strong>, revisa quién está lanzando y toca lo que pasó con cada bateador: out,
+                  ponche, hit, base por bolas o carrera. Se guarda al tocar.
+                </li>
+                <li>
+                  ¿Te equivocaste? Toca <strong>Me equivoqué, deshacer</strong>. También puedes tocar cualquier jugada en la tabla
+                  de abajo para corregirla.
+                </li>
+                <li>
+                  Al final del juego toca <strong>Terminar juego</strong> (arriba a la derecha) para guardar el marcador y las
+                  estadísticas.
+                </li>
+              </ol>
+            </details>
+          )}
+
+          {isAuthenticated && (
+            <div className="grid grid-cols-2 gap-1 rounded-lg bg-muted p-1" role="tablist" aria-label="Quién batea">
+              {(
+                [
+                  ['us', 'Batea Atléticos', 'Anotar nuestros turnos'],
+                  ['them', `Batea ${game.opponent}`, 'Anotar el pitcheo'],
+                ] as const
+              ).map(([value, label, hint]) => (
+                <button
+                  key={value}
+                  type="button"
+                  role="tab"
+                  aria-selected={side === value}
+                  onClick={() => setSide(value)}
+                  className={cn(
+                    'rounded-md px-3 py-2 text-center transition-colors',
+                    side === value ? 'bg-card shadow' : 'text-muted-foreground hover:text-foreground'
+                  )}
+                >
+                  <span className="block truncate font-display text-sm font-bold uppercase tracking-wider">{label}</span>
+                  <span className="block text-xs text-muted-foreground">{hint}</span>
+                </button>
+              ))}
+            </div>
+          )}
+
+          {isAuthenticated && side === 'them' && (
+            <PitchingPanel
+              gameId={id}
+              opponent={game.opponent}
+              players={players}
+              defaultPitcherId={lineupPitcher ? activePlayerAt(lineup, substitutions, lineupPitcher.batting_order, 1)?.id : undefined}
+              events={pitching}
+              onChange={setPitching}
+              onSideRetired={(inning) => setHalfEnd({ side: 'them', inning })}
+              halfLabel={halfOf('them', weBatFirst) === 'alta' ? 'Alta' : 'Baja'}
+            />
+          )}
+
+          {isAuthenticated && side === 'us' && (
             <div ref={panelRef} className="scroll-mt-24">
               <LiveScoring
                 gameId={id}
@@ -248,6 +394,8 @@ export function ScorecardView({ gameId }: { gameId: string }) {
                 onTargetChange={setTarget}
                 onChanged={loadData}
                 onSubstitute={(battingOrder, inning) => setSubstitution({ battingOrder, inning })}
+                onSideRetired={(inning) => setHalfEnd({ side: 'us', inning })}
+                halfLabel={halfOf('us', weBatFirst) === 'alta' ? 'Alta' : 'Baja'}
               />
             </div>
           )}
@@ -262,6 +410,8 @@ export function ScorecardView({ gameId }: { gameId: string }) {
             onEditPlay={setEditingPlay}
             onChanged={loadData}
           />
+
+          <PitchingBox events={pitching} players={players} />
         </>
       )}
 
@@ -288,12 +438,34 @@ export function ScorecardView({ gameId }: { gameId: string }) {
         />
       )}
 
+      {halfEnd && (
+        <InningChangeDialog
+          endedSide={halfEnd.side}
+          inning={halfEnd.inning}
+          weBatFirst={weBatFirst}
+          opponent={game.opponent}
+          summary={halfSummary(halfEnd)}
+          ourRuns={totalRuns(atBats)}
+          theirRuns={pitchingLine(pitching).runs}
+          onContinue={continueAfterHalf}
+          onUndo={() => undoHalfEnd(halfEnd)}
+          onFinishGame={() => {
+            setHalfEnd(null);
+            setFinishing(true);
+          }}
+        />
+      )}
+
       {finishing && (
         <FinishGameDialog
           gameId={id}
           opponent={game.opponent}
           ourRuns={totalRuns(atBats)}
-          initialTheirRuns={game.score_them ?? 0}
+          initialTheirRuns={pitching.length > 0 ? pitchingLine(pitching).runs : (game.score_them ?? 0)}
+          runsFromPitching={pitching.length > 0}
+          pitchers={gamePitchers}
+          initialWinner={game.winning_pitcher_id ?? null}
+          initialLoser={game.losing_pitcher_id ?? null}
           onClose={() => setFinishing(false)}
           onSaved={loadData}
         />

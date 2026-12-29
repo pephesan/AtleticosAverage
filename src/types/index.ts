@@ -38,6 +38,9 @@ export interface GameDB {
   score_us: number | null;
   score_them: number | null;
   result: 'W' | 'L' | 'T' | null;
+  /** Pitchers con la decisión del juego */
+  winning_pitcher_id?: number | null;
+  losing_pitcher_id?: number | null;
   created_at: string;
 }
 

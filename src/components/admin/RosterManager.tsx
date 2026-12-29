@@ -537,7 +537,7 @@ export function RosterManager({ players, stats }: { players: PlayerDB[]; stats: 
                 <span>
                   <span className="font-semibold">Borrar también su historial</span>
                   <span className="block text-muted-foreground">
-                    Se eliminarán sus turnos al bat, alineaciones, sustituciones y pagos. Los juegos y conceptos de pago se
+                    Se eliminarán sus turnos al bat, alineaciones, sustituciones, pitcheo y pagos. Los juegos y conceptos de pago se
                     conservan, pero sin los datos de estos jugadores.
                   </span>
                 </span>

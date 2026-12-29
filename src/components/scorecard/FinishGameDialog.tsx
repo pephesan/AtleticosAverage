@@ -7,13 +7,18 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { Button } from '@/components/ui/button';
 import { syncGameStatsToPlayerStats, updateGame } from '@/lib/supabase-queries';
 import { cn } from '@/lib/utils';
-import { Stepper } from './controls';
+import type { ScorePlayer } from '@/lib/scorecard';
+import { Chip, Stepper } from './controls';
 
 export function FinishGameDialog({
   gameId,
   opponent,
   ourRuns,
   initialTheirRuns,
+  runsFromPitching = false,
+  pitchers = [],
+  initialWinner = null,
+  initialLoser = null,
   onClose,
   onSaved,
 }: {
@@ -21,6 +26,12 @@ export function FinishGameDialog({
   opponent: string;
   ourRuns: number;
   initialTheirRuns: number;
+  /** Las carreras del rival salen de lo anotado en pitcheo */
+  runsFromPitching?: boolean;
+  /** Pitchers que lanzaron en el juego, en orden */
+  pitchers?: ScorePlayer[];
+  initialWinner?: number | null;
+  initialLoser?: number | null;
   onClose: () => void;
   onSaved: () => Promise<void>;
 }) {
@@ -31,11 +42,24 @@ export function FinishGameDialog({
   const result: 'W' | 'L' | 'T' = ourRuns > theirRuns ? 'W' : ourRuns < theirRuns ? 'L' : 'T';
   const resultLabel = { W: 'Ganamos', L: 'Perdimos', T: 'Empate' }[result];
 
+  // Decisión: ganado si ganamos, perdido si perdimos. Con un solo pitcher se elige solo.
+  const onlyPitcher = pitchers.length === 1 ? pitchers[0].id : null;
+  const [winner, setWinner] = useState<number | null>(initialWinner ?? onlyPitcher);
+  const [loser, setLoser] = useState<number | null>(initialLoser ?? onlyPitcher);
+  const decision = result === 'W' ? winner : result === 'L' ? loser : null;
+  const setDecision = result === 'W' ? setWinner : setLoser;
+
   const save = async () => {
     setSaving(true);
     setError(null);
     try {
-      await updateGame(gameId, { score_us: ourRuns, score_them: theirRuns, result });
+      await updateGame(gameId, {
+        score_us: ourRuns,
+        score_them: theirRuns,
+        result,
+        winning_pitcher_id: result === 'W' ? winner : null,
+        losing_pitcher_id: result === 'L' ? loser : null,
+      });
       await syncGameStatsToPlayerStats(gameId);
       await onSaved();
       onClose();
@@ -68,6 +92,7 @@ export function FinishGameDialog({
           <div className="p-4">
             <p className="truncate font-display text-xs uppercase tracking-[0.3em] text-scoreboard-muted">{opponent}</p>
             <p className="font-scoreboard scoreboard-glow text-5xl">{theirRuns}</p>
+            {runsFromPitching && <p className="text-xs text-scoreboard-muted">según el pitcheo</p>}
           </div>
         </div>
 
@@ -86,6 +111,22 @@ export function FinishGameDialog({
         >
           {resultLabel} {ourRuns}-{theirRuns}
         </p>
+
+        {result !== 'T' && pitchers.length > 0 && (
+          <div className="space-y-2">
+            <p className="text-sm font-medium">{result === 'W' ? 'Pitcher ganador' : 'Pitcher perdedor'}</p>
+            <div className="flex flex-wrap gap-1.5">
+              {pitchers.map((p) => (
+                <Chip key={p.id} selected={decision === p.id} onClick={() => setDecision(p.id)}>
+                  #{p.number} {p.name}
+                </Chip>
+              ))}
+              <Chip selected={decision === null} onClick={() => setDecision(null)}>
+                Ninguno
+              </Chip>
+            </div>
+          </div>
+        )}
 
         {error && <p className="text-sm text-loss">{error}</p>}
 
