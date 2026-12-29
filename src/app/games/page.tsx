@@ -312,6 +312,8 @@ export default async function GamesPage() {
                           Programado
                         </Badge>
 
+                        <ScorecardButton gameId={game.id} label="📋 Lineup y scorecard" />
+
                       </div>
                     </CardContent>
                   </Card>

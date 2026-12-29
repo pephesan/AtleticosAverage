@@ -7,6 +7,7 @@ import Link from 'next/link';
 import { AddGameDialog } from '@/components/admin/AddGameDialog';
 import { EditGameDialog } from '@/components/admin/EditGameDialog';
 import { DeleteGameDialog } from '@/components/admin/DeleteGameDialog';
+import { ScorecardButton } from '@/components/ScorecardButton';
 
 export const dynamic = 'force-dynamic';
 
@@ -63,10 +64,15 @@ export default async function AdminGamesPage() {
                 <div className="flex items-center gap-4">
                   <div className="text-right">
                     <p className="text-3xl font-bold">
-                      {game.score_us} - {game.score_them}
+                      {game.score_us === null ? (
+                        <span className="text-base font-medium text-muted-foreground">Por jugar</span>
+                      ) : (
+                        `${game.score_us} - ${game.score_them}`
+                      )}
                     </p>
                   </div>
                   <div className="flex gap-2">
+                    <ScorecardButton gameId={game.id} />
                     <EditGameDialog game={game} />
                     <DeleteGameDialog game={game} />
                   </div>

@@ -188,6 +188,18 @@ export function ScorecardGrid({
                                   +
                                 </button>
                               )}
+                              {/* Otro turno en el mismo inning (se le dio la vuelta al lineup) */}
+                              {plays.length > 0 && isAuthenticated && active && (
+                                <button
+                                  type="button"
+                                  onClick={() => onPickCell(inning, slot.batting_order)}
+                                  className="h-6 w-full rounded text-xs text-muted-foreground/40 hover:bg-primary/10 hover:text-primary"
+                                  title="Agregar otro turno en este inning"
+                                  aria-label={`Agregar otro turno de ${active.name} en el inning ${inning}`}
+                                >
+                                  +
+                                </button>
+                              )}
                             </div>
                           </td>
                         );
