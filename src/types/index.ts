@@ -4,6 +4,8 @@ export interface PlayerDB {
   name: string;
   number: number;
   position: string;
+  /** Otras posiciones que también puede jugar */
+  secondary_positions: string[] | null;
   image: string | null;
   created_at: string;
 }

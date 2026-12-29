@@ -22,44 +22,37 @@ import {
 import { EditPlayerDialog } from '@/components/admin/EditPlayerDialog';
 import { DeletePlayerDialog } from '@/components/admin/DeletePlayerDialog';
 import { addPlayers, deletePlayers, getPlayerDependencies, type NewPlayer, type PlayerDependency } from '@/lib/supabase-queries';
+import { PositionPicker } from '@/components/admin/PositionPicker';
+import { formatPositions, parsePositions, secondaryPositions } from '@/lib/positions';
 import { cn } from '@/lib/utils';
 import { useAuth } from '@/hooks/useAuth';
 import type { PlayerDB, PlayerStatsDB } from '@/types';
 import { AlertTriangle, CheckCircle2, ClipboardList, Plus, Search, Trash2, UserPlus, Users, X } from 'lucide-react';
 
-const POSITIONS = [
-  { value: 'P', label: 'Pitcher' },
-  { value: 'C', label: 'Catcher' },
-  { value: '1B', label: 'Primera Base' },
-  { value: '2B', label: 'Segunda Base' },
-  { value: '3B', label: 'Tercera Base' },
-  { value: 'SS', label: 'Shortstop' },
-  { value: 'LF', label: 'Left Field' },
-  { value: 'CF', label: 'Center Field' },
-  { value: 'RF', label: 'Right Field' },
-  { value: 'DH', label: 'Designated Hitter' },
-] as const;
-
-const POSITION_VALUES: string[] = POSITIONS.map((p) => p.value);
 
 type ParsedLine =
   | { ok: true; line: string; player: NewPlayer }
   | { ok: false; line: string; error: string };
 
-// "10 Juan Pérez SS", "#10, Juan Pérez, SS" o "10<tab>Juan Pérez<tab>ss"
+// "10 Juan Pérez SS", "#10, Juan Pérez, SS/CF" o "10<tab>Juan Pérez<tab>ss/lf"
+// La primera posición es la principal; las que siguen tras "/" son secundarias.
 function parseLine(raw: string, takenNumbers: Map<number, string>, seen: Set<number>): ParsedLine {
   const line = raw.trim();
-  const normalized = line.replace(/[,;\t|]+/g, ' ').replace(/\s+/g, ' ').trim();
+  const normalized = line
+    .replace(/\s*\/\s*/g, '/') // "SS / CF" → "SS/CF"
+    .replace(/[,;\t|]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
   const match = normalized.match(/^#?(\d{1,2})\s+(.+?)\s+(\S+)$/);
   if (!match) {
     return { ok: false, line, error: 'Formato: número nombre posición' };
   }
   const number = parseInt(match[1], 10);
   const name = match[2].trim();
-  const position = match[3].toUpperCase();
+  const positions = parsePositions(match[3]);
 
-  if (!POSITION_VALUES.includes(position)) {
-    return { ok: false, line, error: `Posición "${match[3]}" no válida` };
+  if ('error' in positions) {
+    return { ok: false, line, error: positions.error };
   }
   if (takenNumbers.has(number)) {
     return { ok: false, line, error: `El #${number} ya es de ${takenNumbers.get(number)}` };
@@ -68,7 +61,7 @@ function parseLine(raw: string, takenNumbers: Map<number, string>, seen: Set<num
     return { ok: false, line, error: `El #${number} está repetido en la lista` };
   }
   seen.add(number);
-  return { ok: true, line, player: { number, name, position } };
+  return { ok: true, line, player: { number, name, ...positions } };
 }
 
 const formatAvg = (avg: number) => avg.toFixed(3).replace(/^0/, '');
@@ -83,6 +76,7 @@ export function RosterManager({ players, stats }: { players: PlayerDB[]; stats: 
   const [number, setNumber] = useState('');
   const [name, setName] = useState('');
   const [position, setPosition] = useState('');
+  const [secondary, setSecondary] = useState<string[]>([]);
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
 
@@ -121,7 +115,11 @@ export function RosterManager({ players, stats }: { players: PlayerDB[]; stats: 
     const sorted = [...players].sort((a, b) => a.number - b.number);
     if (!q) return sorted;
     return sorted.filter(
-      (p) => p.name.toLowerCase().includes(q) || String(p.number) === q.replace('#', '') || p.position.toLowerCase() === q
+      (p) =>
+        p.name.toLowerCase().includes(q) ||
+        String(p.number) === q.replace('#', '') ||
+        p.position.toLowerCase() === q ||
+        secondaryPositions(p).some((pos) => pos.toLowerCase() === q)
     );
   }, [players, query]);
 
@@ -138,12 +136,13 @@ export function RosterManager({ players, stats }: { players: PlayerDB[]; stats: 
     setSaving(true);
     setMessage(null);
     try {
-      const newPlayer = { number: parseInt(number, 10), name: name.trim(), position };
+      const newPlayer = { number: parseInt(number, 10), name: name.trim(), position, secondary_positions: secondary };
       await addPlayers([newPlayer]);
       setMessage({ type: 'success', text: `#${newPlayer.number} ${newPlayer.name} agregado` });
       setNumber('');
       setName('');
       setPosition('');
+      setSecondary([]);
       router.refresh();
       numberInputRef.current?.focus();
     } catch (error) {
@@ -251,7 +250,7 @@ export function RosterManager({ players, stats }: { players: PlayerDB[]; stats: 
               </div>
               <div>
                 <CardTitle className="text-xl uppercase">Agregar jugador</CardTitle>
-                <CardDescription>Llena los 3 datos y presiona Enter. El formulario queda listo para el siguiente.</CardDescription>
+                <CardDescription>Llena número, nombre y posición y presiona Enter. El formulario queda listo para el siguiente.</CardDescription>
               </div>
             </div>
             <Button
@@ -301,29 +300,15 @@ export function RosterManager({ players, stats }: { players: PlayerDB[]; stats: 
               <p className="text-sm text-loss">El #{number} ya lo usa {numberOwner}.</p>
             )}
 
-            <div>
-              <p className="mb-1 text-xs font-medium uppercase tracking-wider text-muted-foreground">Posición</p>
-              <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Posición">
-                {POSITIONS.map((pos) => (
-                  <button
-                    key={pos.value}
-                    type="button"
-                    role="radio"
-                    aria-checked={position === pos.value}
-                    title={pos.label}
-                    onClick={() => setPosition(pos.value)}
-                    className={cn(
-                      'h-10 min-w-12 rounded-md border-2 px-3 font-display text-sm font-semibold tracking-wide transition-colors',
-                      position === pos.value
-                        ? 'border-leather bg-leather text-leather-foreground'
-                        : 'border-border bg-card hover:border-primary hover:text-primary'
-                    )}
-                  >
-                    {pos.value}
-                  </button>
-                ))}
-              </div>
-            </div>
+            <PositionPicker
+              idPrefix="quick"
+              position={position}
+              secondary={secondary}
+              onChange={(value) => {
+                setPosition(value.position);
+                setSecondary(value.secondary_positions);
+              }}
+            />
 
             <Button type="submit" disabled={!canAdd} className="w-full gap-2 sm:w-auto">
               <Plus className="h-4 w-4" />
@@ -339,7 +324,8 @@ export function RosterManager({ players, stats }: { players: PlayerDB[]; stats: 
                   Pega la lista de jugadores
                 </label>
                 <p className="text-sm text-muted-foreground">
-                  Un jugador por línea: <span className="font-scoreboard">número nombre posición</span>. Puedes copiarla de
+                  Un jugador por línea: <span className="font-scoreboard">número nombre posición</span>. Agrega las secundarias con
+                  diagonal, por ejemplo <span className="font-scoreboard">2B/CF/LF</span>. Puedes copiarla de
                   WhatsApp o de una hoja de cálculo.
                 </p>
               </div>
@@ -348,7 +334,7 @@ export function RosterManager({ players, stats }: { players: PlayerDB[]; stats: 
                 rows={6}
                 value={bulkText}
                 onChange={(e) => setBulkText(e.target.value)}
-                placeholder={'10 Juan Pérez SS\n23 Luis Gómez P\n7 Carlos Ruiz CF'}
+                placeholder={'10 Juan Pérez SS\n23 Luis Gómez P/1B\n7 Carlos Ruiz CF/LF/RF'}
                 className="font-scoreboard"
               />
 
@@ -363,7 +349,7 @@ export function RosterManager({ players, stats }: { players: PlayerDB[]; stats: 
                             <span className="font-scoreboard">#{l.player.number}</span>
                             <span>{l.player.name}</span>
                           </span>
-                          <Badge variant="secondary">{l.player.position}</Badge>
+                          <Badge variant="secondary">{formatPositions(l.player)}</Badge>
                         </>
                       ) : (
                         <>
@@ -478,6 +464,11 @@ export function RosterManager({ players, stats }: { players: PlayerDB[]; stats: 
                       <p className="truncate font-semibold">{player.name}</p>
                       <div className="mt-0.5 flex items-center gap-2">
                         <Badge variant="secondary">{player.position}</Badge>
+                        {secondaryPositions(player).length > 0 && (
+                          <span className="text-xs text-muted-foreground" title="También puede jugar">
+                            {secondaryPositions(player).join(', ')}
+                          </span>
+                        )}
                         {playerStats && playerStats.at_bats > 0 && (
                           <span className="hidden font-scoreboard text-xs text-muted-foreground sm:inline">
                             {formatAvg(playerStats.batting_average)} AVG · {playerStats.home_runs} HR · {playerStats.rbi} RBI

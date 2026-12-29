@@ -28,7 +28,7 @@ interface Game {
   result: 'W' | 'L' | 'T' | null;
 }
 
-type RosterPlayer = ScorePlayer & { position?: string };
+type RosterPlayer = ScorePlayer & { position?: string; secondary_positions?: string[] | null };
 
 export function ScorecardView({ gameId }: { gameId: string }) {
   const id = parseInt(gameId, 10);

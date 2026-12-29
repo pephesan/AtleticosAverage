@@ -14,6 +14,7 @@ import {
   type ScorePlayer,
   type Substitution,
 } from '@/lib/scorecard';
+import { formatPositions, positionFit, type PositionedPlayer } from '@/lib/positions';
 import { cn } from '@/lib/utils';
 import { ArrowRight } from 'lucide-react';
 import { Chip, Stepper } from './controls';
@@ -45,7 +46,7 @@ export function SubstitutionDialog({
   gameId: number;
   lineup: LineupEntry[];
   substitutions: Substitution[];
-  allPlayers: ScorePlayer[];
+  allPlayers: (ScorePlayer & PositionedPlayer)[];
   initialBattingOrder?: number;
   initialInning: number;
   onClose: () => void;
@@ -141,6 +142,7 @@ export function SubstitutionDialog({
                 {bench.map((p) => (
                   <Chip key={p.id} selected={playerInId === p.id} onClick={() => setPlayerInId(p.id)}>
                     #{p.number} {p.name}
+                    {p.position && <span className="ml-1 text-xs opacity-70">{formatPositions(p)}</span>}
                   </Chip>
                 ))}
               </div>
@@ -149,11 +151,19 @@ export function SubstitutionDialog({
 
           <Step n={3} title="¿En qué posición juega?">
             <div className="flex flex-wrap gap-1.5">
-              {[...POSITIONS, EXTRA_HITTER].map((pos) => (
-                <Chip key={pos} selected={position === pos} onClick={() => setPosition(pos)} className="min-w-11 px-2">
-                  {pos}
-                </Chip>
-              ))}
+              {[...POSITIONS, EXTRA_HITTER].map((pos) => {
+                const fit = incoming ? positionFit(incoming, pos) : null;
+                return (
+                  <Chip
+                    key={pos}
+                    selected={position === pos}
+                    onClick={() => setPosition(pos)}
+                    className={cn('min-w-11 px-2', fit !== null && position !== pos && 'border-primary/60 text-primary')}
+                  >
+                    {pos}
+                  </Chip>
+                );
+              })}
             </div>
           </Step>
 

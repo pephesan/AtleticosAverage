@@ -135,7 +135,7 @@ export async function getTeamStats() {
 // ========== CRUD OPERATIONS ==========
 
 // ===== PLAYERS =====
-export async function addPlayer(player: { name: string; number: number; position: string }) {
+export async function addPlayer(player: NewPlayer) {
   const { data, error } = await supabase
     .from('players')
     .insert([player])
@@ -146,7 +146,7 @@ export async function addPlayer(player: { name: string; number: number; position
   return data;
 }
 
-export async function updatePlayer(id: number, player: { name: string; number: number; position: string }) {
+export async function updatePlayer(id: number, player: NewPlayer) {
   const { data, error } = await supabase
     .from('players')
     .update(player)
@@ -167,7 +167,7 @@ export async function deletePlayer(id: number) {
   if (error) throw error;
 }
 
-export type NewPlayer = { name: string; number: number; position: string };
+export type NewPlayer = { name: string; number: number; position: string; secondary_positions?: string[] };
 
 const EMPTY_PLAYER_STATS = {
   games_played: 0,

@@ -2,6 +2,7 @@
 import { getPlayerById, getPlayerStatsById } from '@/lib/supabase-queries';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
+import { secondaryPositions } from '@/lib/positions';
 import { Button } from '@/components/ui/button';
 import { ArrowLeft, Edit, TrendingUp, Target, Zap, Award } from 'lucide-react';
 import Link from 'next/link';
@@ -64,6 +65,9 @@ export default async function PlayerDetailPage({
                     <Badge className="bg-white/20 backdrop-blur-sm border-0 text-white text-lg px-4 py-1">
                       {player.position}
                     </Badge>
+                    {secondaryPositions(player).length > 0 && (
+                      <span className="text-sm opacity-80">También juega {secondaryPositions(player).join(', ')}</span>
+                    )}
                     {stats && stats.batting_average > 0.300 && (
                       <Badge className="bg-gold text-gold-foreground border-0 text-lg px-4 py-1">
                         ⭐ All-Star

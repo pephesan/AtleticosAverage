@@ -7,10 +7,11 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Button } from '@/components/ui/button';
 import { replaceGameLineup } from '@/lib/supabase-queries';
 import { EXTRA_HITTER, POSITIONS, type LineupEntry, type ScorePlayer } from '@/lib/scorecard';
+import { assignPositions, formatPositions, positionFit, suggestPosition, uncoveredPositions } from '@/lib/positions';
 import { cn } from '@/lib/utils';
-import { ArrowDown, ArrowUp, X } from 'lucide-react';
+import { ArrowDown, ArrowUp, Wand2, X } from 'lucide-react';
 
-type RosterPlayer = ScorePlayer & { position?: string };
+type RosterPlayer = ScorePlayer & { position?: string; secondary_positions?: string[] | null };
 type Slot = { player_id: number; position: string };
 
 export function LineupSelector({
@@ -40,12 +41,15 @@ export function LineupSelector({
   const playerById = (id: number) => players.find((p) => p.id === id);
   const bench = players.filter((p) => !slots.some((s) => s.player_id === p.id)).sort((a, b) => a.number - b.number);
   const missingPosition = slots.some((s) => !s.position);
+  // Solo se avisa de huecos en la defensa cuando ya hay jugadores para cubrirlos
+  const uncovered = slots.length >= 9 ? uncoveredPositions(slots) : [];
 
-  const add = (player: RosterPlayer) => {
-    const taken = usedPositions(-1);
-    const usual = player.position && (POSITIONS as readonly string[]).includes(player.position) ? player.position : '';
-    setSlots([...slots, { player_id: player.id, position: usual && !taken.has(usual) ? usual : '' }]);
-  };
+  // Principal si está libre; si no, la primera secundaria libre
+  const add = (player: RosterPlayer) =>
+    setSlots([...slots, { player_id: player.id, position: suggestPosition(player, usedPositions(-1)) }]);
+
+  // Reparte las posiciones de todos según lo que cada quien sabe jugar
+  const autoAssign = () => setSlots(assignPositions(slots, players));
 
   const update = (index: number, slot: Partial<Slot>) =>
     setSlots(slots.map((s, i) => (i === index ? { ...s, ...slot } : s)));
@@ -82,7 +86,8 @@ export function LineupSelector({
       <CardHeader>
         <CardTitle className="text-2xl uppercase">{existingLineup.length > 0 ? 'Editar lineup' : 'Arma el lineup'}</CardTitle>
         <CardDescription>
-          Toca a los jugadores <strong>en el orden en que van a batear</strong> y elige la posición de cada uno.
+          Toca a los jugadores <strong>en el orden en que van a batear</strong> y elige la posición de cada uno. Si falta
+          cubrir alguna, <strong>Acomodar posiciones</strong> la llena con quien también la sabe jugar.
         </CardDescription>
       </CardHeader>
       <CardContent>
@@ -124,25 +129,41 @@ export function LineupSelector({
                         </Button>
                       </div>
                       <div className="mt-2 flex flex-wrap gap-1 pl-10" role="radiogroup" aria-label={`Posición de ${player?.name}`}>
-                        {[...POSITIONS, EXTRA_HITTER].map((pos) => (
-                          <button
-                            key={pos}
-                            type="button"
-                            role="radio"
-                            aria-checked={slot.position === pos}
-                            disabled={taken.has(pos)}
-                            onClick={() => update(index, { position: pos })}
-                            title={pos === EXTRA_HITTER ? 'Bateador extra (solo batea)' : undefined}
-                            className={cn(
-                              'h-8 min-w-9 rounded border px-1.5 text-xs font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-25',
-                              slot.position === pos
-                                ? 'border-leather bg-leather text-leather-foreground'
-                                : 'border-border bg-card hover:border-primary hover:text-primary'
-                            )}
-                          >
-                            {pos}
-                          </button>
-                        ))}
+                        {[...POSITIONS, EXTRA_HITTER].map((pos) => {
+                          const fit = player ? positionFit(player, pos) : null;
+                          return (
+                            <button
+                              key={pos}
+                              type="button"
+                              role="radio"
+                              aria-checked={slot.position === pos}
+                              disabled={taken.has(pos)}
+                              onClick={() => update(index, { position: pos })}
+                              title={
+                                pos === EXTRA_HITTER
+                                  ? 'Bateador extra (solo batea)'
+                                  : fit === 0
+                                    ? 'Su posición principal'
+                                    : fit === 1
+                                      ? 'También la juega'
+                                      : undefined
+                              }
+                              className={cn(
+                                'relative h-8 min-w-9 rounded border px-1.5 text-xs font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-25',
+                                slot.position === pos
+                                  ? 'border-leather bg-leather text-leather-foreground'
+                                  : fit !== null
+                                    ? 'border-primary/60 bg-primary/5 text-primary hover:border-primary'
+                                    : 'border-border bg-card hover:border-primary hover:text-primary'
+                              )}
+                            >
+                              {pos}
+                              {fit === 0 && (
+                                <span className="absolute -right-1 -top-1 h-2.5 w-2.5 rounded-full bg-gold ring-2 ring-card" aria-hidden />
+                              )}
+                            </button>
+                          );
+                        })}
                       </div>
                     </li>
                   );
@@ -169,19 +190,42 @@ export function LineupSelector({
                   >
                     <span className="font-scoreboard text-muted-foreground">#{p.number}</span>
                     <span className="font-semibold">{p.name}</span>
-                    {p.position && <span className="text-xs text-muted-foreground">{p.position}</span>}
+                    {p.position && <span className="text-xs text-muted-foreground">{formatPositions(p)}</span>}
                   </button>
                 ))}
               </div>
             )}
             <p className="mt-3 text-xs text-muted-foreground">
+              En cada jugador, el punto dorado marca su posición principal y en verde las que también juega.
+            </p>
+            <p className="mt-1 text-xs text-muted-foreground">
               EH = bateador extra: batea pero no juega a la defensiva. Se puede usar varias veces.
             </p>
           </section>
         </div>
 
         <div className="mt-6 space-y-3 border-t pt-4">
-          {missingPosition && <p className="text-sm font-medium text-clay">Falta elegir la posición de algunos jugadores (marcados en dorado).</p>}
+          {(missingPosition || uncovered.length > 0) && (
+            <div className="flex flex-col gap-2 rounded-md bg-gold/10 px-3 py-2 sm:flex-row sm:items-center sm:justify-between">
+              <p className="text-sm font-medium text-clay">
+                {missingPosition
+                  ? 'Falta elegir la posición de algunos jugadores (marcados en dorado).'
+                  : `Nadie cubre: ${uncovered.join(', ')}.`}
+              </p>
+              <Button variant="outline" size="sm" onClick={autoAssign} className="shrink-0 gap-2">
+                <Wand2 className="h-4 w-4" />
+                Acomodar posiciones
+              </Button>
+            </div>
+          )}
+          {!missingPosition && uncovered.length === 0 && slots.length > 1 && (
+            <div className="flex justify-end">
+              <Button variant="ghost" size="sm" onClick={autoAssign} className="gap-2 text-muted-foreground">
+                <Wand2 className="h-4 w-4" />
+                Acomodar posiciones
+              </Button>
+            </div>
+          )}
           {hasAtBats && existingLineup.length > 0 && (
             <p className="text-sm text-muted-foreground">
               Ya hay jugadas anotadas. Si cambias el orden, cada jugada se queda en el número de turno donde se anotó.
