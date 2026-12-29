@@ -8,8 +8,10 @@ import { Button } from '@/components/ui/button';
 import { replaceGameLineup } from '@/lib/supabase-queries';
 import { EXTRA_HITTER, POSITIONS, type LineupEntry, type ScorePlayer } from '@/lib/scorecard';
 import { assignPositions, formatPositions, positionFit, suggestPosition, uncoveredPositions } from '@/lib/positions';
+import { attendanceStatus, buildAutoLineup, MIN_AT_BATS_FOR_ORDER, STARTERS, type AttendanceEntry, type BattingStats } from '@/lib/auto-lineup';
 import { cn } from '@/lib/utils';
-import { ArrowDown, ArrowUp, Wand2, X } from 'lucide-react';
+import { ArrowDown, ArrowUp, Clock, Sparkles, UserCheck, Wand2, X } from 'lucide-react';
+import { AttendancePanel } from './AttendancePanel';
 
 type RosterPlayer = ScorePlayer & { position?: string; secondary_positions?: string[] | null };
 type Slot = { player_id: number; position: string };
@@ -19,6 +21,9 @@ export function LineupSelector({
   players,
   existingLineup,
   hasAtBats,
+  attendance,
+  onAttendanceChange,
+  stats,
   onSaved,
   onCancel,
 }: {
@@ -26,6 +31,9 @@ export function LineupSelector({
   players: RosterPlayer[];
   existingLineup: LineupEntry[];
   hasAtBats: boolean;
+  attendance: AttendanceEntry[];
+  onAttendanceChange: (attendance: AttendanceEntry[]) => void;
+  stats: BattingStats[];
   onSaved: () => Promise<void>;
   onCancel?: () => void;
 }) {
@@ -34,12 +42,38 @@ export function LineupSelector({
   );
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [autoNote, setAutoNote] = useState<string | null>(null);
 
   const usedPositions = (exceptIndex: number) =>
     new Set(slots.filter((_, i) => i !== exceptIndex).map((s) => s.position).filter((p) => p && p !== EXTRA_HITTER));
 
   const playerById = (id: number) => players.find((p) => p.id === id);
-  const bench = players.filter((p) => !slots.some((s) => s.player_id === p.id)).sort((a, b) => a.number - b.number);
+  // En la banca primero los que llegaron temprano, luego los tarde y al final los que no vinieron
+  const PRESENCE_RANK = { early: 0, late: 1, absent: 2 } as const;
+  const presenceRank = (id: number) => PRESENCE_RANK[attendanceStatus(attendance, id) ?? 'absent'];
+  const bench = players
+    .filter((p) => !slots.some((s) => s.player_id === p.id))
+    .sort((a, b) => presenceRank(a.id) - presenceRank(b.id) || a.number - b.number);
+  const earlyCount = attendance.filter((a) => a.early).length;
+  const benchPresent = bench.filter((p) => attendanceStatus(attendance, p.id));
+  const notHere = bench.filter((p) => !attendanceStatus(attendance, p.id));
+  const overStarters = slots.length > STARTERS;
+
+  const renderBenchPlayer = (p: RosterPlayer) => (
+    <button
+      key={p.id}
+      type="button"
+      onClick={() => add(p)}
+      title="Agregar al lineup"
+      className="flex min-h-11 items-center gap-2 rounded-md border-2 border-border bg-card px-3 py-1.5 text-sm transition-colors hover:border-primary"
+    >
+      {attendanceStatus(attendance, p.id) === 'early' && <UserCheck className="h-4 w-4 text-win" aria-label="Llegó temprano" />}
+      {attendanceStatus(attendance, p.id) === 'late' && <Clock className="h-4 w-4 text-clay" aria-label="Llegó tarde" />}
+      <span className="font-scoreboard text-muted-foreground">#{p.number}</span>
+      <span className="font-semibold">{p.name}</span>
+      {p.position && <span className="text-xs text-muted-foreground">{formatPositions(p)}</span>}
+    </button>
+  );
   const missingPosition = slots.some((s) => !s.position);
   // Solo se avisa de huecos en la defensa cuando ya hay jugadores para cubrirlos
   const uncovered = slots.length >= 9 ? uncoveredPositions(slots) : [];
@@ -50,6 +84,20 @@ export function LineupSelector({
 
   // Reparte las posiciones de todos según lo que cada quien sabe jugar
   const autoAssign = () => setSlots(assignPositions(slots, players));
+
+  // Lineup completo desde la asistencia: orden por estadísticas y posiciones
+  const autoBuild = () => {
+    const result = buildAutoLineup(players, attendance, stats);
+    setSlots(result.slots);
+    const parts = [`${result.slots.length} titulares`];
+    if (result.lateUsed > 0) parts.push(`(${result.lateUsed} de los que llegaron tarde, para completar la defensa)`);
+    parts.push(`y ${result.bench.length} en la banca`);
+    const order =
+      result.rankedByStats > 1
+        ? `El orden al bat va por estadísticas (${result.rankedByStats} con ${MIN_AT_BATS_FOR_ORDER}+ turnos); el resto, en el orden en que llegaron.`
+        : 'Como aún no hay suficientes estadísticas, el orden al bat va en el orden en que llegaron.';
+    setAutoNote(`${parts.join(' ')}. ${order} Puedes ajustarlo antes de guardar.`);
+  };
 
   const update = (index: number, slot: Partial<Slot>) =>
     setSlots(slots.map((s, i) => (i === index ? { ...s, ...slot } : s)));
@@ -91,6 +139,32 @@ export function LineupSelector({
         </CardDescription>
       </CardHeader>
       <CardContent>
+        {/* Asistencia y armado automático */}
+        <div className="mb-6 space-y-3 rounded-lg border-2 border-dashed border-border p-4">
+          <AttendancePanel
+            gameId={gameId}
+            players={players}
+            attendance={attendance}
+            onChange={onAttendanceChange}
+            lineupStarted={existingLineup.length > 0}
+          />
+          <div className="flex flex-col gap-2 border-t pt-3 sm:flex-row sm:items-center sm:justify-between">
+            <p className="text-xs text-muted-foreground">
+              Titulares: los primeros 9 en llegar temprano (si no alcanzan, se completa con los de tarde). El resto, a la banca.
+            </p>
+            <Button
+              type="button"
+              onClick={autoBuild}
+              disabled={attendance.length === 0}
+              className="shrink-0 gap-2 font-display uppercase tracking-wider"
+            >
+              <Sparkles className="h-4 w-4" />
+              Armar lineup automático{earlyCount > 0 ? ` (${earlyCount})` : ''}
+            </Button>
+          </div>
+          {autoNote && <p className="rounded-md bg-win/10 px-3 py-2 text-sm text-win">{autoNote}</p>}
+        </div>
+
         <div className="grid gap-6 lg:grid-cols-[1.3fr_1fr]">
           {/* Orden al bat */}
           <section>
@@ -172,28 +246,34 @@ export function LineupSelector({
             )}
           </section>
 
-          {/* Roster disponible */}
-          <section>
-            <h3 className="mb-2 font-display text-sm font-semibold uppercase tracking-wider">Roster</h3>
-            {bench.length === 0 ? (
-              <p className="text-sm text-muted-foreground">
-                {players.length === 0 ? 'No hay jugadores. Agrégalos en Admin → Jugadores.' : 'Todos ya están en el lineup.'}
-              </p>
+          {/* Banca y resto del roster */}
+          <section className="space-y-4">
+            {players.length === 0 ? (
+              <p className="text-sm text-muted-foreground">No hay jugadores. Agrégalos en Admin → Jugadores.</p>
             ) : (
-              <div className="flex flex-wrap gap-2">
-                {bench.map((p) => (
-                  <button
-                    key={p.id}
-                    type="button"
-                    onClick={() => add(p)}
-                    className="flex min-h-11 items-center gap-2 rounded-md border-2 border-border bg-card px-3 py-1.5 text-sm transition-colors hover:border-primary"
-                  >
-                    <span className="font-scoreboard text-muted-foreground">#{p.number}</span>
-                    <span className="font-semibold">{p.name}</span>
-                    {p.position && <span className="text-xs text-muted-foreground">{formatPositions(p)}</span>}
-                  </button>
-                ))}
-              </div>
+              <>
+                <div>
+                  <h3 className="mb-1 font-display text-sm font-semibold uppercase tracking-wider">
+                    Banca ({benchPresent.length})
+                  </h3>
+                  <p className="mb-2 text-xs text-muted-foreground">Vinieron pero no son titulares. Entran de cambio.</p>
+                  {benchPresent.length === 0 ? (
+                    <p className="text-sm text-muted-foreground">
+                      {attendance.length === 0 ? 'Marca arriba quién vino.' : 'Todos los que vinieron están en el lineup.'}
+                    </p>
+                  ) : (
+                    <div className="flex flex-wrap gap-2">{benchPresent.map(renderBenchPlayer)}</div>
+                  )}
+                </div>
+                {notHere.length > 0 && (
+                  <details open={attendance.length === 0}>
+                    <summary className="cursor-pointer font-display text-sm font-semibold uppercase tracking-wider text-muted-foreground">
+                      {attendance.length === 0 ? 'Roster' : 'No vinieron'} ({notHere.length})
+                    </summary>
+                    <div className="mt-2 flex flex-wrap gap-2">{notHere.map(renderBenchPlayer)}</div>
+                  </details>
+                )}
+              </>
             )}
             <p className="mt-3 text-xs text-muted-foreground">
               En cada jugador, el punto dorado marca su posición principal y en verde las que también juega.
@@ -225,6 +305,11 @@ export function LineupSelector({
                 Acomodar posiciones
               </Button>
             </div>
+          )}
+          {overStarters && (
+            <p className="text-sm text-muted-foreground">
+              Hay {slots.length} en el lineup: {slots.length - STARTERS} más de los 9 titulares (irán de DH o bateador extra).
+            </p>
           )}
           {hasAtBats && existingLineup.length > 0 && (
             <p className="text-sm text-muted-foreground">

@@ -34,8 +34,9 @@ export interface GameDB {
   date: string;
   opponent: string;
   location: 'home' | 'away';
-  score_us: number;
-  score_them: number;
+  /** null mientras el juego no se ha jugado */
+  score_us: number | null;
+  score_them: number | null;
   result: 'W' | 'L' | 'T' | null;
   created_at: string;
 }

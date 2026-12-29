@@ -5,8 +5,17 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { Button } from '@/components/ui/button';
 import { ArrowLeft, Flag, ListOrdered } from 'lucide-react';
-import { getGameById, getGameLineup, getAtBats, getPlayers, getSubstitutions } from '@/lib/supabase-queries';
-import { currentInning, totalRuns, type AtBat, type LineupEntry, type ScorePlayer, type Substitution } from '@/lib/scorecard';
+import {
+  getAtBats,
+  getGameAttendance,
+  getGameById,
+  getGameLineup,
+  getPlayers,
+  getPlayerStats,
+  getSubstitutions,
+} from '@/lib/supabase-queries';
+import type { AttendanceEntry, BattingStats } from '@/lib/auto-lineup';
+import { activePlayerAt, currentInning, totalRuns, type AtBat, type LineupEntry, type ScorePlayer, type Substitution } from '@/lib/scorecard';
 import { useAuth } from '@/hooks/useAuth';
 import { IconBadge } from '@/components/IconBadge';
 import { DiamondIcon } from '@/components/icons/baseball';
@@ -17,6 +26,7 @@ import { LiveScoring, type ScoringTarget } from './LiveScoring';
 import { SubstitutionDialog } from './SubstitutionDialog';
 import { PlayEditor } from './PlayEditor';
 import { FinishGameDialog } from './FinishGameDialog';
+import { AttendancePanel } from './AttendancePanel';
 
 interface Game {
   id: number;
@@ -38,6 +48,8 @@ export function ScorecardView({ gameId }: { gameId: string }) {
   const [atBats, setAtBats] = useState<AtBat[]>([]);
   const [players, setPlayers] = useState<RosterPlayer[]>([]);
   const [substitutions, setSubstitutions] = useState<Substitution[]>([]);
+  const [attendance, setAttendance] = useState<AttendanceEntry[]>([]);
+  const [stats, setStats] = useState<BattingStats[]>([]);
   const [loading, setLoading] = useState(true);
 
   const [editingLineup, setEditingLineup] = useState(false);
@@ -50,18 +62,23 @@ export function ScorecardView({ gameId }: { gameId: string }) {
   // Recarga los datos sin mostrar la pantalla de carga (solo la primera vez)
   const loadData = useCallback(async () => {
     try {
-      const [gameData, lineupData, atBatsData, playersData, substitutionsData] = await Promise.all([
-        getGameById(id),
-        getGameLineup(id),
-        getAtBats(id),
-        getPlayers(),
-        getSubstitutions(id),
-      ]);
+      const [gameData, lineupData, atBatsData, playersData, substitutionsData, attendanceData, statsData] =
+        await Promise.all([
+          getGameById(id),
+          getGameLineup(id),
+          getAtBats(id),
+          getPlayers(),
+          getSubstitutions(id),
+          getGameAttendance(id),
+          getPlayerStats(),
+        ]);
       setGame(gameData);
       setLineup(lineupData as LineupEntry[]);
       setAtBats(atBatsData as AtBat[]);
       setPlayers(playersData as RosterPlayer[]);
       setSubstitutions(substitutionsData as Substitution[]);
+      setAttendance(attendanceData as AttendanceEntry[]);
+      setStats(statsData as BattingStats[]);
     } catch (error) {
       console.error('Error cargando el scorecard:', error);
     } finally {
@@ -98,6 +115,16 @@ export function ScorecardView({ gameId }: { gameId: string }) {
     day: 'numeric',
     month: 'long',
   });
+
+  // Banca: vinieron y no están jugando en el inning actual
+  const inningNow = currentInning(atBats);
+  const playingNow = new Set(
+    lineup.map((l) => activePlayerAt(lineup, substitutions, l.batting_order, inningNow)?.id)
+  );
+  const benchNow = attendance
+    .filter((a) => !playingNow.has(a.player_id))
+    .map((a) => players.find((p) => p.id === a.player_id))
+    .filter((p): p is RosterPlayer => !!p);
 
   const pickCell = (inning: number, battingOrder: number) => {
     setTarget({ inning, battingOrder });
@@ -161,6 +188,9 @@ export function ScorecardView({ gameId }: { gameId: string }) {
           players={players}
           existingLineup={lineup}
           hasAtBats={atBats.length > 0}
+          attendance={attendance}
+          onAttendanceChange={setAttendance}
+          stats={stats}
           onSaved={async () => {
             await loadData();
             setEditingLineup(false);
@@ -173,6 +203,40 @@ export function ScorecardView({ gameId }: { gameId: string }) {
         </p>
       ) : (
         <>
+          {isAuthenticated && (
+            <details className="rounded-lg border-2 border-dashed border-border px-4 py-3">
+              <summary className="cursor-pointer font-display text-sm font-semibold uppercase tracking-wider">
+                Banca ({benchNow.length}) · asistencia ({attendance.length})
+              </summary>
+              <div className="mt-3 space-y-4">
+                <div>
+                  <p className="mb-2 text-xs text-muted-foreground">
+                    En la banca, listos para entrar con <strong>Cambiar jugador</strong>:
+                  </p>
+                  {benchNow.length === 0 ? (
+                    <p className="text-sm text-muted-foreground">Nadie en la banca.</p>
+                  ) : (
+                    <div className="flex flex-wrap gap-2">
+                      {benchNow.map((p) => (
+                        <span key={p.id} className="rounded-md border-2 border-border bg-card px-3 py-1.5 text-sm">
+                          <span className="font-scoreboard text-muted-foreground">#{p.number}</span>{' '}
+                          <span className="font-semibold">{p.name}</span>
+                        </span>
+                      ))}
+                    </div>
+                  )}
+                </div>
+                <AttendancePanel
+                  gameId={id}
+                  players={players}
+                  attendance={attendance}
+                  onChange={setAttendance}
+                  lineupStarted
+                />
+              </div>
+            </details>
+          )}
+
           {isAuthenticated && (
             <div ref={panelRef} className="scroll-mt-24">
               <LiveScoring
@@ -207,6 +271,7 @@ export function ScorecardView({ gameId }: { gameId: string }) {
           lineup={lineup}
           substitutions={substitutions}
           allPlayers={players}
+          attendance={attendance}
           initialBattingOrder={substitution.battingOrder}
           initialInning={substitution.inning}
           onClose={() => setSubstitution(null)}

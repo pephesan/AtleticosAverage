@@ -14,9 +14,10 @@ import {
   type ScorePlayer,
   type Substitution,
 } from '@/lib/scorecard';
+import { attendanceStatus, type AttendanceEntry } from '@/lib/auto-lineup';
 import { formatPositions, positionFit, type PositionedPlayer } from '@/lib/positions';
 import { cn } from '@/lib/utils';
-import { ArrowRight } from 'lucide-react';
+import { ArrowRight, Clock, UserCheck } from 'lucide-react';
 import { Chip, Stepper } from './controls';
 
 function Step({ n, title, children }: { n: number; title: string; children: React.ReactNode }) {
@@ -38,6 +39,7 @@ export function SubstitutionDialog({
   lineup,
   substitutions,
   allPlayers,
+  attendance = [],
   initialBattingOrder,
   initialInning,
   onClose,
@@ -47,6 +49,7 @@ export function SubstitutionDialog({
   lineup: LineupEntry[];
   substitutions: Substitution[];
   allPlayers: (ScorePlayer & PositionedPlayer)[];
+  attendance?: AttendanceEntry[];
   initialBattingOrder?: number;
   initialInning: number;
   onClose: () => void;
@@ -66,7 +69,11 @@ export function SubstitutionDialog({
     player: activePlayerAt(lineup, substitutions, l.batting_order, inning)!,
   }));
   const playingIds = new Set(slots.map((s) => s.player?.id));
-  const bench = allPlayers.filter((p) => !playingIds.has(p.id)).sort((a, b) => a.number - b.number);
+  // Primero los que están en el campo (llegaron), luego el resto del roster
+  const present = (id: number) => (attendanceStatus(attendance, id) ? 0 : 1);
+  const bench = allPlayers
+    .filter((p) => !playingIds.has(p.id))
+    .sort((a, b) => present(a.id) - present(b.id) || a.number - b.number);
 
   const outgoing = slots.find((s) => s.battingOrder === battingOrder)?.player;
   const incoming = allPlayers.find((p) => p.id === playerInId);
@@ -141,6 +148,8 @@ export function SubstitutionDialog({
               <div className="flex flex-wrap gap-1.5">
                 {bench.map((p) => (
                   <Chip key={p.id} selected={playerInId === p.id} onClick={() => setPlayerInId(p.id)}>
+                    {attendanceStatus(attendance, p.id) === 'early' && <UserCheck className="mr-1 inline h-3.5 w-3.5" aria-label="Llegó temprano" />}
+                    {attendanceStatus(attendance, p.id) === 'late' && <Clock className="mr-1 inline h-3.5 w-3.5" aria-label="Llegó tarde" />}
                     #{p.number} {p.name}
                     {p.position && <span className="ml-1 text-xs opacity-70">{formatPositions(p)}</span>}
                   </Chip>

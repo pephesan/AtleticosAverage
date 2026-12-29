@@ -335,9 +335,9 @@ export async function addGame(game: {
   date: string;
   opponent: string;
   location: 'home' | 'away';
-  score_us: number;
-  score_them: number;
-  result: 'W' | 'L' | 'T';
+  score_us?: number | null;
+  score_them?: number | null;
+  result?: 'W' | 'L' | 'T' | null;
 }) {
   const { data, error } = await supabase
     .from('games')
@@ -355,9 +355,9 @@ export async function updateGame(
     date?: string;
     opponent?: string;
     location?: 'home' | 'away';
-    score_us?: number;
-    score_them?: number;
-    result?: 'W' | 'L' | 'T';
+    score_us?: number | null;
+    score_them?: number | null;
+    result?: 'W' | 'L' | 'T' | null;
   }
 ) {
   const { data, error } = await supabase
@@ -929,4 +929,42 @@ export async function recalculateAllStatsFromScorecard() {
     console.error('Error recalculating all stats:', error);
     throw error;
   }
+}
+// ===== ASISTENCIA =====
+// Quién vino a cada juego y si llegó temprano (lineup inicial) o tarde (banca)
+
+export async function getGameAttendance(gameId: number) {
+  const { data, error } = await supabase
+    .from('game_attendance')
+    .select('game_id, player_id, early, arrived_at')
+    .eq('game_id', gameId)
+    .order('arrived_at', { ascending: true });
+
+  if (error) {
+    console.error('Error fetching attendance:', error);
+    return [];
+  }
+  return data || [];
+}
+
+// status null = no vino (se borra el registro)
+export async function setPlayerAttendance(gameId: number, playerId: number, status: 'early' | 'late' | null) {
+  if (status === null) {
+    const { error } = await supabase
+      .from('game_attendance')
+      .delete()
+      .eq('game_id', gameId)
+      .eq('player_id', playerId);
+    if (error) throw error;
+    return null;
+  }
+
+  // Al cambiar de temprano a tarde se conserva la hora en que llegó
+  const { data, error } = await supabase
+    .from('game_attendance')
+    .upsert({ game_id: gameId, player_id: playerId, early: status === 'early' }, { onConflict: 'game_id,player_id' })
+    .select('game_id, player_id, early, arrived_at')
+    .single();
+  if (error) throw error;
+  return data;
 }

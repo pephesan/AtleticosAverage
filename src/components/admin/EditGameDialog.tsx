@@ -22,8 +22,8 @@ export function EditGameDialog({ game }: { game: GameDB }) {
     date: game.date,
     opponent: game.opponent,
     location: game.location,
-    score_us: game.score_us.toString(),
-    score_them: game.score_them.toString(),
+    score_us: game.score_us?.toString() ?? '',
+    score_them: game.score_them?.toString() ?? '',
     result: game.result || '',
   });
 
@@ -36,9 +36,10 @@ export function EditGameDialog({ game }: { game: GameDB }) {
         date: formData.date,
         opponent: formData.opponent,
         location: formData.location,
-        score_us: parseInt(formData.score_us),
-        score_them: parseInt(formData.score_them),
-        result: formData.result as 'W' | 'L' | 'T',
+        // Sin marcador el juego queda como "por jugar"
+        score_us: formData.score_us === '' ? null : parseInt(formData.score_us),
+        score_them: formData.score_them === '' ? null : parseInt(formData.score_them),
+        result: formData.result === '' ? null : (formData.result as 'W' | 'L' | 'T'),
       });
 
       setOpen(false);
@@ -98,7 +99,7 @@ export function EditGameDialog({ game }: { game: GameDB }) {
               onValueChange={(value: 'home' | 'away') => setFormData({ ...formData, location: value })}
             >
               <SelectTrigger>
-                <SelectValue />
+                <SelectValue placeholder="Por jugar" />
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value="home">🏠 Local</SelectItem>
@@ -115,7 +116,7 @@ export function EditGameDialog({ game }: { game: GameDB }) {
                 type="number"
                 value={formData.score_us}
                 onChange={(e) => setFormData({ ...formData, score_us: e.target.value })}
-                required
+                placeholder="Por jugar"
                 min="0"
               />
             </div>
@@ -127,7 +128,7 @@ export function EditGameDialog({ game }: { game: GameDB }) {
                 type="number"
                 value={formData.score_them}
                 onChange={(e) => setFormData({ ...formData, score_them: e.target.value })}
-                required
+                placeholder="Por jugar"
                 min="0"
               />
             </div>
@@ -149,6 +150,10 @@ export function EditGameDialog({ game }: { game: GameDB }) {
               </SelectContent>
             </Select>
           </div>
+
+          <p className="text-xs text-muted-foreground">
+            Si llevas el juego en el scorecard, &quot;Terminar juego&quot; llena el marcador y el resultado.
+          </p>
 
           <div className="flex gap-2 justify-end">
             <Button type="button" variant="outline" onClick={() => setOpen(false)}>

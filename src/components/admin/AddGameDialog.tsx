@@ -21,9 +21,6 @@ export function AddGameDialog() {
     date: '',
     opponent: '',
     location: '' as 'home' | 'away' | '',
-    score_us: '',
-    score_them: '',
-    result: '' as 'W' | 'L' | 'T' | '',
   });
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -31,25 +28,17 @@ export function AddGameDialog() {
     setLoading(true);
 
     try {
-      await addGame({
+      // El marcador queda vacío: se llena al terminar el juego en el scorecard
+      const game = await addGame({
         date: formData.date,
         opponent: formData.opponent,
         location: formData.location as 'home' | 'away',
-        score_us: parseInt(formData.score_us),
-        score_them: parseInt(formData.score_them),
-        result: formData.result as 'W' | 'L' | 'T',
       });
 
-      setFormData({
-        date: '',
-        opponent: '',
-        location: '',
-        score_us: '',
-        score_them: '',
-        result: '',
-      });
+      setFormData({ date: '', opponent: '', location: '' });
       setOpen(false);
-      router.refresh();
+      // Directo a armar el lineup de este juego
+      router.push(`/games/${game.id}/scorecard`);
     } catch (error) {
       console.error('Error agregando juego:', error);
       alert('Error al agregar juego');
@@ -75,7 +64,7 @@ export function AddGameDialog() {
         <DialogHeader>
           <DialogTitle>Registrar Nuevo Juego</DialogTitle>
           <DialogDescription>
-            Completa la información del juego
+            Al registrarlo pasas a armar el lineup. El marcador y las estadísticas se llenan desde el scorecard.
           </DialogDescription>
         </DialogHeader>
         <form onSubmit={handleSubmit} className="space-y-4">
@@ -118,58 +107,12 @@ export function AddGameDialog() {
             </Select>
           </div>
 
-          <div className="grid grid-cols-2 gap-4">
-            <div>
-              <Label htmlFor="score_us">Nuestra Puntuación</Label>
-              <Input
-                id="score_us"
-                type="number"
-                value={formData.score_us}
-                onChange={(e) => setFormData({ ...formData, score_us: e.target.value })}
-                placeholder="0"
-                required
-                min="0"
-              />
-            </div>
-
-            <div>
-              <Label htmlFor="score_them">Puntuación Rival</Label>
-              <Input
-                id="score_them"
-                type="number"
-                value={formData.score_them}
-                onChange={(e) => setFormData({ ...formData, score_them: e.target.value })}
-                placeholder="0"
-                required
-                min="0"
-              />
-            </div>
-          </div>
-
-          <div>
-            <Label htmlFor="result">Resultado</Label>
-            <Select
-              value={formData.result}
-              onValueChange={(value: 'W' | 'L' | 'T') => setFormData({ ...formData, result: value })}
-              required
-            >
-              <SelectTrigger>
-                <SelectValue placeholder="Selecciona resultado" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="W">✅ Victoria (W)</SelectItem>
-                <SelectItem value="L">❌ Derrota (L)</SelectItem>
-                <SelectItem value="T">➖ Empate (T)</SelectItem>
-              </SelectContent>
-            </Select>
-          </div>
-
           <div className="flex gap-2 justify-end">
             <Button type="button" variant="outline" onClick={() => setOpen(false)}>
               Cancelar
             </Button>
             <Button type="submit" disabled={loading}>
-              {loading ? 'Guardando...' : 'Registrar Juego'}
+              {loading ? 'Guardando...' : 'Registrar y armar lineup'}
             </Button>
           </div>
         </form>
