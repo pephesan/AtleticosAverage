@@ -6,7 +6,8 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, Di
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { PositionPicker } from '@/components/admin/PositionPicker';
+import { secondaryPositions } from '@/lib/positions';
 import { updatePlayer } from '@/lib/supabase-queries';
 import { useRouter } from 'next/navigation';
 import { Edit } from 'lucide-react';
@@ -20,6 +21,7 @@ export function EditPlayerDialog({ player }: { player: PlayerDB }) {
     name: player.name,
     number: player.number.toString(),
     position: player.position,
+    secondary_positions: secondaryPositions(player),
   });
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -31,6 +33,7 @@ export function EditPlayerDialog({ player }: { player: PlayerDB }) {
         name: formData.name,
         number: parseInt(formData.number),
         position: formData.position,
+        secondary_positions: formData.secondary_positions.filter((p) => p !== formData.position),
       });
 
       setOpen(false);
@@ -51,7 +54,7 @@ export function EditPlayerDialog({ player }: { player: PlayerDB }) {
           <Edit className="w-4 h-4" />
         </Button>
       </DialogTrigger>
-      <DialogContent>
+      <DialogContent className="max-h-[90vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>Editar Jugador</DialogTitle>
           <DialogDescription>
@@ -82,29 +85,12 @@ export function EditPlayerDialog({ player }: { player: PlayerDB }) {
             />
           </div>
 
-          <div>
-            <Label htmlFor="edit-position">Posición</Label>
-            <Select
-              value={formData.position}
-              onValueChange={(value) => setFormData({ ...formData, position: value })}
-            >
-              <SelectTrigger>
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="P">P - Pitcher</SelectItem>
-                <SelectItem value="C">C - Catcher</SelectItem>
-                <SelectItem value="1B">1B - Primera Base</SelectItem>
-                <SelectItem value="2B">2B - Segunda Base</SelectItem>
-                <SelectItem value="3B">3B - Tercera Base</SelectItem>
-                <SelectItem value="SS">SS - Shortstop</SelectItem>
-                <SelectItem value="LF">LF - Left Field</SelectItem>
-                <SelectItem value="CF">CF - Center Field</SelectItem>
-                <SelectItem value="RF">RF - Right Field</SelectItem>
-                <SelectItem value="DH">DH - Designated Hitter</SelectItem>
-              </SelectContent>
-            </Select>
-          </div>
+          <PositionPicker
+            idPrefix={`edit-${player.id}`}
+            position={formData.position}
+            secondary={formData.secondary_positions}
+            onChange={(value) => setFormData({ ...formData, ...value })}
+          />
 
           <div className="flex gap-2 justify-end">
             <Button type="button" variant="outline" onClick={() => setOpen(false)}>

@@ -2,6 +2,7 @@
 import { getPlayers, getPlayerStats } from '@/lib/supabase-queries';
 import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
+import { secondaryPositions } from '@/lib/positions';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import Link from 'next/link';
@@ -157,6 +158,9 @@ export default async function PlayersPage() {
                           <Badge variant="secondary" className="font-semibold">
                             {player.position}
                           </Badge>
+                          {secondaryPositions(player).length > 0 && (
+                            <span className="ml-2 text-xs text-muted-foreground">{secondaryPositions(player).join(', ')}</span>
+                          )}
                         </div>
                       </div>
 
