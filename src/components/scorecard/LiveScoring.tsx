@@ -12,6 +12,7 @@ import {
   decodeScored,
   describeResult,
   encodeScored,
+  getResultDef,
   nextBattingOrder,
   outsInInning,
   runnersOnBase,
@@ -22,7 +23,7 @@ import {
   type LineupEntry,
   type Substitution,
 } from '@/lib/scorecard';
-import { ArrowLeftRight, ChevronLeft, ChevronRight, Undo2, CheckCircle2, AlertCircle, Flag } from 'lucide-react';
+import { ArrowLeftRight, ChevronLeft, ChevronRight, Undo2, CheckCircle2, AlertCircle, Flag, Wrench } from 'lucide-react';
 import { OutsLights } from './controls';
 import { PlayForm, type PlayValues } from './PlayForm';
 
@@ -40,6 +41,8 @@ export function LiveScoring({
   onTargetChange,
   onChanged,
   onSubstitute,
+  onSideRetired,
+  halfLabel,
 }: {
   gameId: number;
   lineup: LineupEntry[];
@@ -50,6 +53,10 @@ export function LiveScoring({
   onTargetChange: (target: ScoringTarget | null) => void;
   onChanged: () => Promise<void>;
   onSubstitute: (battingOrder: number, inning: number) => void;
+  /** Se llama al tercer out del inning en curso: le toca batear al rival */
+  onSideRetired?: (inning: number) => void;
+  /** "Alta" o "Baja" del inning, según quién batea primero */
+  halfLabel?: string;
 }) {
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
@@ -98,6 +105,8 @@ export function LiveScoring({
 
   const savePlay = (values: PlayValues) => {
     if (!batter) return;
+    // ¿Este out cierra el inning en curso?
+    const closesInning = !target && outs < 3 && outs + (getResultDef(values.code)?.outs ?? 0) >= 3;
     run(async () => {
       await addAtBat({
         game_id: gameId,
@@ -113,6 +122,7 @@ export function LiveScoring({
       await Promise.all(values.runnersScored.map((id) => updateAtBat(id, { runs_scored: 1 })));
       // Después de anotar, vuelve al modo automático: siguiente bateador
       onTargetChange(null);
+      if (closesInning) onSideRetired?.(inning);
     }, `Guardado: ${batter.name} — ${describeResult(values.code)}`);
   };
 
@@ -138,30 +148,11 @@ export function LiveScoring({
     <Card className="overflow-hidden border-2 border-leather shadow-lg">
       {/* Marcador en vivo */}
       <div className="scoreboard-panel flex flex-wrap items-center justify-between gap-4 px-4 py-3 sm:px-6">
-        <div className="flex items-center gap-2">
-          <Button
-            variant="ghost"
-            size="icon"
-            className="text-scoreboard-muted hover:bg-white/10 hover:text-scoreboard-foreground"
-            onClick={() => changeInning(-1)}
-            disabled={inning <= 1}
-            aria-label="Inning anterior"
-          >
-            <ChevronLeft className="h-5 w-5" />
-          </Button>
-          <div className="text-center">
-            <p className="font-display text-[11px] uppercase tracking-[0.3em] text-scoreboard-muted">Inning</p>
-            <p className="font-scoreboard scoreboard-glow text-4xl leading-none">{inning}</p>
-          </div>
-          <Button
-            variant="ghost"
-            size="icon"
-            className="text-scoreboard-muted hover:bg-white/10 hover:text-scoreboard-foreground"
-            onClick={() => changeInning(1)}
-            aria-label="Inning siguiente"
-          >
-            <ChevronRight className="h-5 w-5" />
-          </Button>
+        <div className="text-center">
+          <p className="font-display text-[11px] uppercase tracking-[0.3em] text-scoreboard-muted">
+            {halfLabel ? `${halfLabel} del` : 'Inning'}
+          </p>
+          <p className="font-scoreboard scoreboard-glow text-4xl leading-none">{inning}º</p>
         </div>
 
         <div className="text-center">
@@ -191,7 +182,7 @@ export function LiveScoring({
         {inningOver && (
           <p className="flex items-center gap-2 rounded-md bg-loss/10 px-3 py-2 text-sm font-medium text-loss">
             <AlertCircle className="h-4 w-4" />
-            Este inning ya tiene 3 outs. Usa las flechas para cambiar de inning si quieres corregir algo.
+            Este inning ya tiene 3 outs. Si quieres corregir algo, abre &quot;Corregir bateador o inning&quot; abajo.
           </p>
         )}
 
@@ -208,31 +199,21 @@ export function LiveScoring({
               <p className="truncate text-2xl font-bold">{batter.name}</p>
               <p className="text-sm text-muted-foreground">Posición: {batter.position}</p>
             </div>
-            <div className="flex flex-wrap gap-2">
-              <Button variant="outline" size="sm" onClick={() => move(-1)} aria-label="Bateador anterior">
-                <ChevronLeft className="h-4 w-4" />
-                Anterior
-              </Button>
-              <Button variant="outline" size="sm" onClick={() => move(1)} aria-label="Bateador siguiente">
-                Siguiente
-                <ChevronRight className="h-4 w-4" />
-              </Button>
-              <Button variant="outline" size="sm" className="gap-1.5" onClick={() => onSubstitute(battingOrder, inning)}>
-                <ArrowLeftRight className="h-4 w-4" />
-                Cambiar jugador
-              </Button>
-            </div>
+            <Button variant="outline" className="gap-1.5" onClick={() => onSubstitute(battingOrder, inning)}>
+              <ArrowLeftRight className="h-4 w-4" />
+              Meter a otro jugador
+            </Button>
           </div>
         ) : (
           <p className="text-muted-foreground">No hay bateador para este turno. Revisa el lineup.</p>
         )}
 
         {target && (
-          <p className="text-sm text-muted-foreground">
-            Elegiste este turno a mano.{' '}
-            <button type="button" className="font-medium text-primary underline" onClick={() => onTargetChange(null)}>
-              Volver al turno que sigue
-            </button>
+          <p className="flex flex-wrap items-center gap-2 rounded-md bg-gold/20 px-3 py-2 text-sm font-medium">
+            Estás corrigiendo: inning {inning}, {battingOrder}º bate.
+            <Button size="sm" variant="outline" onClick={() => onTargetChange(null)}>
+              Volver al bateador que sigue
+            </Button>
           </p>
         )}
 
@@ -251,7 +232,7 @@ export function LiveScoring({
         {runners.length > 0 && (
           <div className="rounded-lg border-2 border-border p-3">
             <p className="mb-2 font-display text-xs font-semibold uppercase tracking-[0.2em] text-muted-foreground">
-              En base este inning
+              Están en base ahora
             </p>
             <ul className="space-y-2">
               {runners.map((r) => (
@@ -263,7 +244,7 @@ export function LiveScoring({
                   </span>
                   <span className="flex gap-2">
                     <Button size="sm" variant="outline" disabled={saving} onClick={() => markRunnerScored(r)}>
-                      Anotó
+                      Llegó a home
                     </Button>
                     {!r.stolen_base && (
                       <Button size="sm" variant="outline" disabled={saving} onClick={() => markStolenBase(r)}>
@@ -275,27 +256,78 @@ export function LiveScoring({
               ))}
             </ul>
             <p className="mt-2 text-xs text-muted-foreground">
-              Usa “Anotó” si llegó a home sin batazo (wild pitch, robo, error, etc.).
+              Toca “Llegó a home” si anotó sin que nadie bateara (lanzamiento descontrolado, robo, error, etc.). Si anotó por un
+              batazo, márcalo al guardar ese turno.
             </p>
           </div>
         )}
 
-        {/* Mensaje y deshacer */}
-        <div className="flex flex-wrap items-center justify-between gap-3 border-t pt-4">
-          <div role="status" aria-live="polite" className="min-h-6 text-sm">
-            {message && (
-              <span className={`flex items-center gap-1.5 font-medium ${message.type === 'success' ? 'text-win' : 'text-loss'}`}>
-                {message.type === 'success' ? <CheckCircle2 className="h-4 w-4" /> : <AlertCircle className="h-4 w-4" />}
+        {/* Confirmación grande y deshacer */}
+        <div role="status" aria-live="polite">
+          {message && (
+            <div
+              className={`flex flex-wrap items-center justify-between gap-3 rounded-lg px-4 py-3 ${
+                message.type === 'success' ? 'bg-win/10 text-win' : 'bg-loss/10 text-loss'
+              }`}
+            >
+              <span className="flex items-center gap-2 text-base font-semibold">
+                {message.type === 'success' ? <CheckCircle2 className="h-5 w-5" /> : <AlertCircle className="h-5 w-5" />}
                 {message.text}
               </span>
-            )}
-          </div>
-          {lastPlay && (
-            <Button variant="ghost" size="sm" className="gap-1.5" onClick={undoLast} disabled={saving}>
-              <Undo2 className="h-4 w-4" />
-              Deshacer: {playerName(lastPlay)} — {describeResult(lastPlay.result_type)}
-            </Button>
+              {message.type === 'success' && lastPlay && (
+                <Button variant="outline" className="gap-1.5 text-foreground" onClick={undoLast} disabled={saving}>
+                  <Undo2 className="h-4 w-4" />
+                  Me equivoqué, deshacer
+                </Button>
+              )}
+            </div>
           )}
+        </div>
+
+        <div className="flex flex-wrap items-center justify-between gap-3 border-t pt-4">
+          {!message && lastPlay ? (
+            <Button variant="outline" size="sm" className="gap-1.5" onClick={undoLast} disabled={saving}>
+              <Undo2 className="h-4 w-4" />
+              Deshacer lo último: {playerName(lastPlay)} — {describeResult(lastPlay.result_type)}
+            </Button>
+          ) : (
+            <span />
+          )}
+
+          {/* Correcciones: escondidas para no tocarlas por error */}
+          <details className="w-full sm:w-auto">
+            <summary className="flex cursor-pointer items-center gap-1.5 text-sm font-medium text-muted-foreground">
+              <Wrench className="h-4 w-4" />
+              Corregir bateador o inning
+            </summary>
+            <div className="mt-3 space-y-3 rounded-lg border-2 border-dashed p-3">
+              <p className="text-xs text-muted-foreground">
+                Solo si el sistema no va en el bateador o inning correcto. Normalmente no hace falta.
+              </p>
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="w-16 text-sm font-medium">Bateador</span>
+                <Button variant="outline" size="sm" onClick={() => move(-1)} aria-label="Bateador anterior">
+                  <ChevronLeft className="h-4 w-4" />
+                  Anterior
+                </Button>
+                <Button variant="outline" size="sm" onClick={() => move(1)} aria-label="Bateador siguiente">
+                  Siguiente
+                  <ChevronRight className="h-4 w-4" />
+                </Button>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="w-16 text-sm font-medium">Inning</span>
+                <Button variant="outline" size="sm" onClick={() => changeInning(-1)} disabled={inning <= 1} aria-label="Inning anterior">
+                  <ChevronLeft className="h-4 w-4" />
+                  Anterior
+                </Button>
+                <Button variant="outline" size="sm" onClick={() => changeInning(1)} aria-label="Inning siguiente">
+                  Siguiente
+                  <ChevronRight className="h-4 w-4" />
+                </Button>
+              </div>
+            </div>
+          </details>
         </div>
       </CardContent>
     </Card>

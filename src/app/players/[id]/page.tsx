@@ -1,5 +1,7 @@
 // src/app/players/[id]/page.tsx
-import { getPlayerById, getPlayerStatsById } from '@/lib/supabase-queries';
+import { getGames, getPitchingEvents, getPlayerById, getPlayerStatsById } from '@/lib/supabase-queries';
+import { era, formatInnings, formatRate, seasonPitching, whip, type PitchingEvent } from '@/lib/pitching';
+import type { GameDB } from '@/types';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { secondaryPositions } from '@/lib/positions';
@@ -29,6 +31,11 @@ export default async function PlayerDetailPage({
   
   const player = await getPlayerById(playerId);
   const stats = await getPlayerStatsById(playerId);
+  const [pitchingEvents, games] = await Promise.all([
+    getPitchingEvents() as Promise<PitchingEvent[]>,
+    getGames() as Promise<GameDB[]>,
+  ]);
+  const pitching = seasonPitching(pitchingEvents, games).find((s) => s.playerId === playerId);
 
   if (!player) {
     notFound();
@@ -79,6 +86,40 @@ export default async function PlayerDetailPage({
             </div>
           </div>
         </div>
+
+        {/* Pitcheo, si ha lanzado */}
+        {pitching && (
+          <Card className="border-0 shadow-xl bg-card">
+            <CardHeader>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <CardTitle className="text-2xl">Pitcheo</CardTitle>
+                  <CardDescription>Temporada como pitcher</CardDescription>
+                </div>
+                <Button asChild variant="outline" size="sm">
+                  <Link href="/stats/pitchers">Ver todos los pitchers</Link>
+                </Button>
+              </div>
+            </CardHeader>
+            <CardContent>
+              <div className="grid grid-cols-3 gap-3 text-center sm:grid-cols-6">
+                {[
+                  ['G-P', `${pitching.wins}-${pitching.losses}`],
+                  ['ERA', formatRate(era(pitching))],
+                  ['IP', formatInnings(pitching.outs)],
+                  ['K', pitching.strikeouts],
+                  ['BB', pitching.walks],
+                  ['WHIP', formatRate(whip(pitching))],
+                ].map(([label, value]) => (
+                  <div key={label} className="rounded-lg bg-muted p-3">
+                    <p className="font-scoreboard text-2xl">{value}</p>
+                    <p className="text-xs uppercase tracking-wider text-muted-foreground">{label}</p>
+                  </div>
+                ))}
+              </div>
+            </CardContent>
+          </Card>
+        )}
 
         {stats ? (
           <>
