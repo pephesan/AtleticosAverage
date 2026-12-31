@@ -19,6 +19,13 @@ import { BaseballIcon, BatIcon } from '@/components/icons/baseball';
 
 export const dynamic = 'force-dynamic';
 
+/** Errores por posición: "2 en SS, 1 en 2B" */
+function errorsByPlayerPosition(errors: { position: string | null }[]) {
+  const map = new Map<string, number>();
+  for (const e of errors) map.set(e.position ?? 'otra', (map.get(e.position ?? 'otra') ?? 0) + 1);
+  return map;
+}
+
 export default async function PlayerDetailPage({
   params,
   searchParams,
@@ -50,6 +57,9 @@ export default async function PlayerDetailPage({
   const recent = lastGames(playerId, log, data.atBats, 5);
   const streak = hitStreak(log);
   const attendance = playerAttendance(playerId, data.attendance);
+  const ownErrors = data.fieldingErrors.filter((e) => e.player_id === playerId);
+  const errorsInGame = (gameId: number) => ownErrors.filter((e) => e.game_id === gameId).length;
+  const errorsByPosition = [...errorsByPlayerPosition(ownErrors)];
 
   // Promedio acumulado después de cada juego, del primero al último
   const shortDate = (date: string) =>
@@ -121,7 +131,7 @@ export default async function PlayerDetailPage({
         </div>
 
         {/* Últimos juegos, racha y asistencia */}
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-4">
           <Card className="border-0 bg-card shadow-xl md:col-span-2">
             <CardHeader className="pb-2">
               <CardTitle className="text-xl">Últimos {recent.games || 5} juegos</CardTitle>
@@ -164,6 +174,22 @@ export default async function PlayerDetailPage({
                   </p>
                 </>
               )}
+            </CardContent>
+          </Card>
+          <Card className="border-0 bg-card shadow-xl">
+            <CardHeader className="pb-2">
+              <CardTitle className="text-xl">Defensa</CardTitle>
+              <CardDescription>Errores cometidos en el campo</CardDescription>
+            </CardHeader>
+            <CardContent>
+              <p className="font-scoreboard text-4xl">{ownErrors.length}</p>
+              <p className="text-sm text-muted-foreground">
+                {ownErrors.length === 0
+                  ? 'Sin errores en esta temporada'
+                  : `${log.length > 0 ? (ownErrors.length / log.length).toFixed(1) : ownErrors.length} por juego · ${errorsByPosition
+                      .map(([pos, n]) => `${n} en ${pos}`)
+                      .join(', ')}`}
+              </p>
             </CardContent>
           </Card>
         </div>
@@ -375,7 +401,7 @@ export default async function PlayerDetailPage({
                       <th className="pb-2 text-left font-medium">Fecha</th>
                       <th className="pb-2 text-left font-medium">Rival</th>
                       <th className="pb-2 text-center font-medium">Res.</th>
-                      {['H-VB', 'C', '2B', '3B', 'HR', 'CI', 'BB', 'K'].map((h) => (
+                      {['H-VB', 'C', '2B', '3B', 'HR', 'CI', 'BB', 'K', 'E'].map((h) => (
                         <th key={h} className="pb-2 text-center font-medium">
                           {h}
                         </th>
@@ -397,7 +423,7 @@ export default async function PlayerDetailPage({
                         <td className="py-2 text-center font-scoreboard">
                           {game.result ? `${game.result === 'T' ? 'E' : game.result === 'W' ? 'G' : 'P'} ${game.score_us}-${game.score_them}` : 'En curso'}
                         </td>
-                        {[`${line.hits}-${line.at_bats}`, line.runs, line.doubles, line.triples, line.home_runs, line.rbi, line.walks, line.strikeouts].map(
+                        {[`${line.hits}-${line.at_bats}`, line.runs, line.doubles, line.triples, line.home_runs, line.rbi, line.walks, line.strikeouts, errorsInGame(game.id)].map(
                           (v, i) => (
                             <td key={i} className="py-2 text-center font-scoreboard">
                               {v}

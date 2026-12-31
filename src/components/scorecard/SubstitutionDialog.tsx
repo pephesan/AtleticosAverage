@@ -42,6 +42,7 @@ export function SubstitutionDialog({
   attendance = [],
   initialBattingOrder,
   initialInning,
+  initialPlayerInId,
   onClose,
   onSaved,
 }: {
@@ -52,12 +53,14 @@ export function SubstitutionDialog({
   attendance?: AttendanceEntry[];
   initialBattingOrder?: number;
   initialInning: number;
+  /** Quién entra, si ya viene sugerido (por ejemplo, por errores en la defensa) */
+  initialPlayerInId?: number;
   onClose: () => void;
   onSaved: () => Promise<void>;
 }) {
   const [inning, setInning] = useState(initialInning);
   const [battingOrder, setBattingOrder] = useState<number | undefined>(initialBattingOrder);
-  const [playerInId, setPlayerInId] = useState<number | undefined>();
+  const [playerInId, setPlayerInId] = useState<number | undefined>(initialPlayerInId);
   const [position, setPosition] = useState<string | undefined>(
     initialBattingOrder ? activePlayerAt(lineup, substitutions, initialBattingOrder, initialInning)?.position : undefined
   );

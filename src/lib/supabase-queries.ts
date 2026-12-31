@@ -210,7 +210,7 @@ export async function addPlayers(players: NewPlayer[]) {
   return data;
 }
 
-export type PlayerDependency = 'turnos al bat' | 'alineaciones' | 'pagos' | 'sustituciones' | 'pitcheo';
+export type PlayerDependency = 'turnos al bat' | 'alineaciones' | 'pagos' | 'sustituciones' | 'pitcheo' | 'errores';
 
 // Revisa qué jugadores tienen historial (turnos, alineaciones, pagos o sustituciones).
 // Ese historial impide borrarlos sin perder datos de juegos y finanzas.
@@ -222,7 +222,7 @@ export async function getPlayerDependencies(ids: number[]) {
     deps.get(id)!.add(dep);
   };
 
-  const [atBats, lineups, payments, subs, pitching] = await Promise.all([
+  const [atBats, lineups, payments, subs, pitching, fielding] = await Promise.all([
     supabase.from('at_bats').select('player_id').in('player_id', ids),
     supabase.from('game_lineups').select('player_id').in('player_id', ids),
     supabase.from('payments').select('player_id').in('player_id', ids),
@@ -231,15 +231,17 @@ export async function getPlayerDependencies(ids: number[]) {
       .select('player_out_id, player_in_id')
       .or(`player_out_id.in.(${ids.join(',')}),player_in_id.in.(${ids.join(',')})`),
     supabase.from('pitching_events').select('player_id').in('player_id', ids),
+    supabase.from('fielding_errors').select('player_id').in('player_id', ids),
   ]);
 
-  for (const result of [atBats, lineups, payments, subs, pitching]) {
+  for (const result of [atBats, lineups, payments, subs, pitching, fielding]) {
     if (result.error) throw result.error;
   }
   atBats.data?.forEach((r) => mark(r.player_id, 'turnos al bat'));
   lineups.data?.forEach((r) => mark(r.player_id, 'alineaciones'));
   payments.data?.forEach((r) => mark(r.player_id, 'pagos'));
   pitching.data?.forEach((r) => mark(r.player_id, 'pitcheo'));
+  fielding.data?.forEach((r) => mark(r.player_id, 'errores'));
   subs.data?.forEach((r) => {
     mark(r.player_out_id, 'sustituciones');
     mark(r.player_in_id, 'sustituciones');
@@ -263,6 +265,7 @@ export async function deletePlayers(ids: number[], options: { includeHistory?: b
       () => supabase.from('game_lineups').delete().in('player_id', ids),
       () => supabase.from('payments').delete().in('player_id', ids),
       () => supabase.from('pitching_events').delete().in('player_id', ids),
+      () => supabase.from('fielding_errors').delete().in('player_id', ids),
     ];
     // En orden: las sustituciones pueden apuntar a turnos y alineaciones
     for (const step of steps) {
@@ -388,7 +391,14 @@ export async function updateGame(
 // estadísticas para que no queden números de ese juego.
 export async function deleteGame(id: number) {
   // En orden: los cambios pueden apuntar a turnos y alineaciones
-  for (const table of ['player_substitutions', 'at_bats', 'pitching_events', 'game_lineups', 'game_attendance']) {
+  for (const table of [
+    'player_substitutions',
+    'at_bats',
+    'pitching_events',
+    'fielding_errors',
+    'game_lineups',
+    'game_attendance',
+  ]) {
     const { error } = await supabase.from(table).delete().eq('game_id', id);
     if (error) throw error;
   }
@@ -893,5 +903,33 @@ export async function addPitchingEvent(event: { game_id: number; player_id: numb
 
 export async function deletePitchingEvent(id: number) {
   const { error } = await supabase.from('pitching_events').delete().eq('id', id);
+  if (error) throw error;
+}
+
+// ===== DEFENSA =====
+// Errores de nuestros jugadores mientras batea el rival (ver src/lib/defense.ts)
+
+const FIELDING_COLUMNS = 'id, game_id, player_id, inning, position';
+
+export async function getFieldingErrors(gameId?: number) {
+  let query = supabase.from('fielding_errors').select(FIELDING_COLUMNS).order('id');
+  if (gameId !== undefined) query = query.eq('game_id', gameId);
+  const { data, error } = await query;
+
+  if (error) {
+    console.error('Error fetching fielding errors:', error);
+    return [];
+  }
+  return data || [];
+}
+
+export async function addFieldingError(row: { game_id: number; player_id: number; inning: number; position: string | null }) {
+  const { data, error } = await supabase.from('fielding_errors').insert(row).select(FIELDING_COLUMNS).single();
+  if (error) throw error;
+  return data;
+}
+
+export async function deleteFieldingError(id: number) {
+  const { error } = await supabase.from('fielding_errors').delete().eq('id', id);
   if (error) throw error;
 }

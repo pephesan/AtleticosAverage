@@ -1,6 +1,6 @@
 // src/components/scorecard/Linescore.tsx
 // Pizarra del juego: carreras de cada equipo por inning, más carreras y hits
-// totales. El visitante va arriba, como en el estadio.
+// totales y nuestros errores. El visitante va arriba, como en el estadio.
 import { linescore, type LinescoreRow, type SeasonAtBat } from '@/lib/team-stats';
 import type { PitchingEvent } from '@/lib/pitching';
 import { cn } from '@/lib/utils';
@@ -11,6 +11,7 @@ export function Linescore({
   opponent,
   weBatFirst,
   theirFinalRuns,
+  errors,
 }: {
   atBats: SeasonAtBat[];
   pitching: PitchingEvent[];
@@ -18,6 +19,8 @@ export function Linescore({
   weBatFirst: boolean;
   /** Carreras finales del rival si no se anotó su pitcheo */
   theirFinalRuns?: number | null;
+  /** Errores de nuestra defensa (los del rival no se anotan) */
+  errors?: number;
 }) {
   if (atBats.length === 0 && pitching.length === 0) return null;
   const board = linescore(atBats, pitching);
@@ -43,6 +46,7 @@ export function Linescore({
             ))}
             <th className="w-10 border-l border-scoreboard-line py-2 text-center font-normal">C</th>
             <th className="w-10 py-2 text-center font-normal">H</th>
+            {errors !== undefined && <th className="w-10 py-2 text-center font-normal">E</th>}
           </tr>
         </thead>
         <tbody>
@@ -58,6 +62,7 @@ export function Linescore({
               ))}
               <td className="scoreboard-glow border-l border-scoreboard-line py-2 text-center text-xl">{row.totalRuns}</td>
               <td className="py-2 text-center text-lg">{ours || pitching.length > 0 ? row.hits : '-'}</td>
+              {errors !== undefined && <td className="py-2 text-center text-lg">{ours ? errors : '-'}</td>}
             </tr>
           ))}
         </tbody>

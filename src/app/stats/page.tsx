@@ -1,6 +1,7 @@
 // src/app/stats/page.tsx
 // Estadísticas de la temporada: equipo, líderes, tabla de bateo y récord
 // contra cada rival. Todo se calcula desde las jugadas del scorecard.
+import { errorsByPlayer } from '@/lib/defense';
 import Link from 'next/link';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -97,7 +98,9 @@ function TeamCard({ label, value, note }: { label: string; value: string; note?:
 export default async function StatsPage({ searchParams }: { searchParams: Promise<{ temporada?: string }> }) {
   const { temporada } = await searchParams;
   const data = await loadSeasonData(temporada);
-  const { players, games, atBats, pitching, attendance } = data;
+  const { players, games, atBats, pitching, attendance, fieldingErrors } = data;
+  const errorCounts = errorsByPlayer(fieldingErrors);
+  const playedGames = games.filter((g) => g.result !== null).length;
 
   const team = teamSummary(games, atBats, pitching);
   const batting = battingByPlayer(
@@ -178,12 +181,14 @@ export default async function StatsPage({ searchParams }: { searchParams: Promis
               note={`ERA · WHIP ${formatRate(team.whip)} · ${team.pitching.strikeouts} ponches`}
             />
           </div>
-          <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
             {[
               ['De local', formatRecord(team.home)],
               ['De visitante', formatRecord(team.away)],
               ['Carreras por juego', team.runsPerGame.toFixed(1)],
               ['Permitidas por juego', team.runsAgainstPerGame.toFixed(1)],
+              ['Errores', String(fieldingErrors.length)],
+              ['Errores por juego', playedGames > 0 ? (fieldingErrors.length / playedGames).toFixed(1) : '-'],
             ].map(([label, value]) => (
               <div key={label} className="rounded-xl bg-muted p-4 text-center">
                 <p className="font-scoreboard text-2xl">{value}</p>
@@ -288,7 +293,7 @@ export default async function StatsPage({ searchParams }: { searchParams: Promis
                   <thead>
                     <tr className="text-xs uppercase tracking-wider text-muted-foreground">
                       <th className="pb-2 text-left font-medium">Jugador</th>
-                      {['J', 'VB', 'C', 'H', '2B', '3B', 'HR', 'CI', 'BB', 'K', 'BR', 'AVG', 'OBP', 'SLG', 'OPS', 'Asist.'].map((h) => (
+                      {['J', 'VB', 'C', 'H', '2B', '3B', 'HR', 'CI', 'BB', 'K', 'BR', 'AVG', 'OBP', 'SLG', 'OPS', 'E', 'Asist.'].map((h) => (
                         <th key={h} className="pb-2 text-center font-medium">
                           {h}
                         </th>
@@ -323,6 +328,7 @@ export default async function StatsPage({ searchParams }: { searchParams: Promis
                             formatAverage(s.on_base_percentage),
                             formatAverage(s.slugging_percentage),
                             formatAverage(ops(s)),
+                            errorCounts.get(s.player_id) ?? 0,
                             att.pct === null ? '-' : `${Math.round(att.pct * 100)}%`,
                           ].map((v, i) => (
                             <td key={i} className="py-2.5 text-center font-scoreboard">
@@ -336,7 +342,7 @@ export default async function StatsPage({ searchParams }: { searchParams: Promis
                 </table>
                 <p className="mt-3 text-xs text-muted-foreground">
                   J = juegos · VB = veces al bat · C = carreras anotadas · CI = carreras impulsadas · BB = bases por bolas · K =
-                  ponches · BR = bases robadas · OPS = OBP + SLG · Asist. = de los juegos en que se pasó lista, a cuántos vino.
+                  ponches · BR = bases robadas · OPS = OBP + SLG · E = errores a la defensa · Asist. = de los juegos en que se pasó lista, a cuántos vino.
                   En gris, los que aún no tienen {minAtBats} turnos.
                 </p>
               </>

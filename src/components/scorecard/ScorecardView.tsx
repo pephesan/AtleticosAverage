@@ -12,6 +12,7 @@ import {
   getGameLineup,
   getPlayers,
   getPitchingEvents,
+  getFieldingErrors,
   getPlayerStats,
   getSubstitutions,
   deleteAtBat,
@@ -37,6 +38,8 @@ import { PitchingBox, PitchingPanel } from './PitchingPanel';
 import { InningChangeDialog, halfOf, type HalfSummary } from './InningChangeDialog';
 import { Linescore } from './Linescore';
 import { ShareBoxScoreButton } from './ShareBoxScoreButton';
+import { DefensePanel } from './DefensePanel';
+import type { FieldingError } from '@/lib/defense';
 
 interface Game {
   id: number;
@@ -63,6 +66,7 @@ export function ScorecardView({ gameId }: { gameId: string }) {
   const [attendance, setAttendance] = useState<AttendanceEntry[]>([]);
   const [stats, setStats] = useState<BattingStats[]>([]);
   const [pitching, setPitching] = useState<PitchingEvent[]>([]);
+  const [fieldingErrors, setFieldingErrors] = useState<FieldingError[]>([]);
   // Quién batea ahora: nosotros (anotar turnos) o el rival (anotar pitcheo)
   const [side, setSide] = useState<'us' | 'them'>('us');
   // Pantalla de cambio de entrada al tercer out
@@ -73,14 +77,24 @@ export function ScorecardView({ gameId }: { gameId: string }) {
   const [editingLineup, setEditingLineup] = useState(false);
   const [target, setTarget] = useState<ScoringTarget | null>(null);
   const [editingPlay, setEditingPlay] = useState<AtBat | null>(null);
-  const [substitution, setSubstitution] = useState<{ battingOrder?: number; inning: number } | null>(null);
+  const [substitution, setSubstitution] = useState<{ battingOrder?: number; inning: number; playerInId?: number } | null>(null);
   const [finishing, setFinishing] = useState(false);
   const panelRef = useRef<HTMLDivElement>(null);
 
   // Recarga los datos sin mostrar la pantalla de carga (solo la primera vez)
   const loadData = useCallback(async () => {
     try {
-      const [gameData, lineupData, atBatsData, playersData, substitutionsData, attendanceData, statsData, pitchingData] =
+      const [
+        gameData,
+        lineupData,
+        atBatsData,
+        playersData,
+        substitutionsData,
+        attendanceData,
+        statsData,
+        pitchingData,
+        errorsData,
+      ] =
         await Promise.all([
           getGameById(id),
           getGameLineup(id),
@@ -90,6 +104,7 @@ export function ScorecardView({ gameId }: { gameId: string }) {
           getGameAttendance(id),
           getPlayerStats(),
           getPitchingEvents(id),
+          getFieldingErrors(id),
         ]);
       setGame(gameData);
       setLineup(lineupData as LineupEntry[]);
@@ -99,6 +114,7 @@ export function ScorecardView({ gameId }: { gameId: string }) {
       setAttendance(attendanceData as AttendanceEntry[]);
       setStats(statsData as BattingStats[]);
       setPitching(pitchingData as PitchingEvent[]);
+      setFieldingErrors(errorsData as FieldingError[]);
 
       // La primera vez, empezar con el equipo al que le toca batear.
       // El visitante batea primero en cada inning.
@@ -279,6 +295,7 @@ export function ScorecardView({ gameId }: { gameId: string }) {
 
       <Linescore
         atBats={atBats}
+        errors={fieldingErrors.length}
         pitching={pitching}
         opponent={game.opponent}
         weBatFirst={game.location === 'away'}
@@ -409,6 +426,20 @@ export function ScorecardView({ gameId }: { gameId: string }) {
             />
           )}
 
+          {isAuthenticated && side === 'them' && (
+            <DefensePanel
+              gameId={id}
+              inning={currentOpponentInning(pitching)}
+              lineup={lineup}
+              substitutions={substitutions}
+              roster={players}
+              attendance={attendance}
+              errors={fieldingErrors}
+              onChange={setFieldingErrors}
+              onSuggestChange={setSubstitution}
+            />
+          )}
+
           {isAuthenticated && side === 'us' && (
             <div ref={panelRef} className="scroll-mt-24">
               <LiveScoring
@@ -450,6 +481,7 @@ export function ScorecardView({ gameId }: { gameId: string }) {
           attendance={attendance}
           initialBattingOrder={substitution.battingOrder}
           initialInning={substitution.inning}
+          initialPlayerInId={substitution.playerInId}
           onClose={() => setSubstitution(null)}
           onSaved={refreshAfterEdit}
         />
