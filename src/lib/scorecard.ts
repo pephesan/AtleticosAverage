@@ -142,7 +142,7 @@ export interface Substitution {
 // En `notes` se guarda a quién se le acreditó la carrera en esa jugada,
 // para poder deshacerla: "anotaron:12,15"
 
-const SCORED_PREFIX = 'anotaron:';
+export const SCORED_PREFIX = 'anotaron:';
 
 export function encodeScored(atBatIds: number[]) {
   return atBatIds.length > 0 ? `${SCORED_PREFIX}${atBatIds.join(',')}` : null;

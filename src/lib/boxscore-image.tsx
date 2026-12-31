@@ -5,6 +5,7 @@ import { ImageResponse } from 'next/og';
 import { computeBattingStats } from '@/lib/batting';
 import { formatInnings, pitchersInOrder, pitchingLine, type PitchingEvent } from '@/lib/pitching';
 import { linescore, type SeasonAtBat } from '@/lib/team-stats';
+import { gameMvp } from '@/lib/awards';
 
 const C = {
   board: '#0f2a20',
@@ -24,6 +25,7 @@ export type BoxScoreAtBat = SeasonAtBat & { id: number; batting_order: number };
 
 export interface BoxScoreData {
   game: {
+    id?: number;
     date: string;
     opponent: string;
     location: 'home' | 'away';
@@ -82,6 +84,10 @@ export function renderBoxScore({ game, atBats, pitching, players, logo, errors =
 
   // Si hay muchos bateadores, filas más compactas para que quepan
   const rowHeight = batters.length > 12 ? 34 : 40;
+  const gameId = game.id ?? atBats[0]?.game_id ?? pitching[0]?.game_id ?? 0;
+  const mvp = result ? gameMvp({ id: gameId, winning_pitcher_id: game.winning_pitcher_id ?? null }, atBats, pitching) : null;
+  const mvpPlayer = mvp ? playerOf(mvp.playerId) : undefined;
+
   const cell = (width: number, align: 'left' | 'center' = 'center') => ({
     display: 'flex',
     width,
@@ -136,6 +142,17 @@ export function renderBoxScore({ game, atBats, pitching, players, logo, errors =
             {ourRuns} - {theirRuns}
           </div>
         </div>
+
+        {/* Jugador del juego */}
+        {mvp && mvpPlayer && (
+          <div style={{ display: 'flex', alignItems: 'center', gap: 16, marginTop: 24, fontSize: 28 }}>
+            <div style={{ display: 'flex', color: C.gold, fontWeight: 700, letterSpacing: 3 }}>JUGADOR DEL JUEGO</div>
+            <div style={{ display: 'flex' }}>
+              #{mvpPlayer.number} {mvpPlayer.name.slice(0, 22)}
+            </div>
+            <div style={{ display: 'flex', color: C.muted, fontSize: 24 }}>{mvp.summary.slice(0, 34)}</div>
+          </div>
+        )}
 
         {/* Pizarra */}
         <div

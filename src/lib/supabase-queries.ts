@@ -266,6 +266,9 @@ export async function deletePlayers(ids: number[], options: { includeHistory?: b
       () => supabase.from('payments').delete().in('player_id', ids),
       () => supabase.from('pitching_events').delete().in('player_id', ids),
       () => supabase.from('fielding_errors').delete().in('player_id', ids),
+      () => supabase.from('game_rsvps').delete().in('player_id', ids),
+      () => supabase.from('pitch_counts').delete().in('player_id', ids),
+      () => supabase.from('game_attendance').delete().in('player_id', ids),
     ];
     // En orden: las sustituciones pueden apuntar a turnos y alineaciones
     for (const step of steps) {
@@ -396,6 +399,8 @@ export async function deleteGame(id: number) {
     'at_bats',
     'pitching_events',
     'fielding_errors',
+    'game_rsvps',
+    'pitch_counts',
     'game_lineups',
     'game_attendance',
   ]) {
@@ -931,5 +936,79 @@ export async function addFieldingError(row: { game_id: number; player_id: number
 
 export async function deleteFieldingError(id: number) {
   const { error } = await supabase.from('fielding_errors').delete().eq('id', id);
+  if (error) throw error;
+}
+
+// ===== CONFIRMAR ASISTENCIA (antes del juego) =====
+// Cada jugador marca desde el link del grupo si va o no va.
+
+export type RsvpStatus = 'yes' | 'no';
+
+export interface GameRsvp {
+  game_id: number;
+  player_id: number;
+  status: RsvpStatus;
+  updated_at?: string;
+}
+
+export async function getGameRsvps(gameId?: number) {
+  let query = supabase.from('game_rsvps').select('game_id, player_id, status, updated_at');
+  if (gameId !== undefined) query = query.eq('game_id', gameId);
+  const { data, error } = await query;
+  if (error) {
+    console.error('Error fetching rsvps:', error);
+    return [] as GameRsvp[];
+  }
+  return (data ?? []) as GameRsvp[];
+}
+
+/** status null = quitar la respuesta */
+export async function setGameRsvp(gameId: number, playerId: number, status: RsvpStatus | null) {
+  if (status === null) {
+    const { error } = await supabase.from('game_rsvps').delete().eq('game_id', gameId).eq('player_id', playerId);
+    if (error) throw error;
+    return null;
+  }
+  const { data, error } = await supabase
+    .from('game_rsvps')
+    .upsert(
+      { game_id: gameId, player_id: playerId, status, updated_at: new Date().toISOString() },
+      { onConflict: 'game_id,player_id' }
+    )
+    .select('game_id, player_id, status, updated_at')
+    .single();
+  if (error) throw error;
+  return data as GameRsvp;
+}
+
+// ===== CONTEO DE LANZAMIENTOS =====
+// Una fila por pitcher y juego con el total de lanzamientos.
+
+export interface PitchCount {
+  game_id: number;
+  player_id: number;
+  pitches: number;
+  game?: { date: string; opponent: string } | null;
+}
+
+export async function getPitchCounts(filter: { gameId?: number; playerId?: number }) {
+  let query = supabase.from('pitch_counts').select('game_id, player_id, pitches, game:games(date, opponent)');
+  if (filter.gameId !== undefined) query = query.eq('game_id', filter.gameId);
+  if (filter.playerId !== undefined) query = query.eq('player_id', filter.playerId);
+  const { data, error } = await query;
+  if (error) {
+    console.error('Error fetching pitch counts:', error);
+    return [] as PitchCount[];
+  }
+  return (data ?? []) as unknown as PitchCount[];
+}
+
+export async function savePitchCount(gameId: number, playerId: number, pitches: number) {
+  const { error } = await supabase
+    .from('pitch_counts')
+    .upsert(
+      { game_id: gameId, player_id: playerId, pitches, updated_at: new Date().toISOString() },
+      { onConflict: 'game_id,player_id' }
+    );
   if (error) throw error;
 }

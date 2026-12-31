@@ -2,6 +2,7 @@
 // Estadísticas de la temporada: equipo, líderes, tabla de bateo y récord
 // contra cada rival. Todo se calcula desde las jugadas del scorecard.
 import { errorsByPlayer } from '@/lib/defense';
+import { mvpCounts, seasonRecords } from '@/lib/awards';
 import Link from 'next/link';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -119,6 +120,8 @@ export default async function StatsPage({ searchParams }: { searchParams: Promis
     ...appeared.filter((s) => s.at_bats < minAtBats).sort((a, b) => b.at_bats - a.at_bats),
   ];
   const opponents = recordVsOpponents(games);
+  const records = seasonRecords(games, atBats, pitching);
+  const mvpRanking = [...mvpCounts(games, atBats, pitching)].sort((a, b) => b[1] - a[1]).slice(0, 5);
   // Juegos terminados, del primero al último, para la gráfica de carreras
   const runsByGame = games
     .filter((g) => g.result !== null)
@@ -270,6 +273,66 @@ export default async function StatsPage({ searchParams }: { searchParams: Promis
             </Tabs>
           </CardContent>
         </Card>
+
+        {/* Premios */}
+        {(records.length > 0 || mvpRanking.length > 0) && (
+          <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+            {mvpRanking.length > 0 && (
+              <Card className="border-0 bg-card shadow-xl">
+                <CardHeader>
+                  <CardTitle className="text-2xl">Jugador del juego</CardTitle>
+                  <CardDescription>Cuántas veces fue el mejor del juego</CardDescription>
+                </CardHeader>
+                <CardContent>
+                  <ol className="space-y-2">
+                    {mvpRanking.map(([playerId, n], i) => {
+                      const player = players.find((p) => p.id === playerId);
+                      return (
+                        <li key={playerId} className="flex items-center justify-between rounded-lg bg-muted px-4 py-2">
+                          <Link href={`/players/${playerId}`} className="font-semibold hover:text-primary hover:underline">
+                            {i === 0 && '🏆 '}#{player?.number} {player?.name}
+                          </Link>
+                          <span className="font-scoreboard text-xl">{n}</span>
+                        </li>
+                      );
+                    })}
+                  </ol>
+                  <p className="mt-3 text-xs text-muted-foreground">
+                    Puntos del juego: bases totales + carreras + impulsadas + bases por bolas + robos. Al pitcher: 1 por inning,
+                    medio por ponche, menos 1 por carrera limpia y 2 si ganó.
+                  </p>
+                </CardContent>
+              </Card>
+            )}
+            {records.length > 0 && (
+              <Card className="border-0 bg-card shadow-xl">
+                <CardHeader>
+                  <CardTitle className="text-2xl">Récords de la temporada</CardTitle>
+                  <CardDescription>Lo mejor en un solo juego</CardDescription>
+                </CardHeader>
+                <CardContent>
+                  <ul className="space-y-2">
+                    {records.map((r) => {
+                      const player = players.find((p) => p.id === r.playerId);
+                      return (
+                        <li key={r.label} className="flex items-center justify-between gap-3 rounded-lg bg-muted px-4 py-2">
+                          <div className="min-w-0">
+                            <p className="text-xs uppercase tracking-wider text-muted-foreground">{r.label}</p>
+                            <Link href={`/players/${r.playerId}`} className="font-semibold hover:text-primary hover:underline">
+                              #{player?.number} {player?.name}
+                            </Link>
+                            {r.game && <span className="text-sm text-muted-foreground"> vs {r.game.opponent}</span>}
+                          </div>
+                          <span className="font-scoreboard text-2xl">{r.value}</span>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                </CardContent>
+              </Card>
+            )}
+          </div>
+        )}
 
         {/* Tabla completa */}
         <Card className="shadow-xl">

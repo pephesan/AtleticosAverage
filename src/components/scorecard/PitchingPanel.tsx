@@ -7,7 +7,7 @@
 import { useState } from 'react';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { addPitchingEvent, deletePitchingEvent } from '@/lib/supabase-queries';
+import { queuedDelete, queuedInsert } from '@/lib/offline-queue';
 import {
   PITCH_EVENTS,
   currentOpponentInning,
@@ -23,6 +23,7 @@ import type { ScorePlayer } from '@/lib/scorecard';
 import { cn } from '@/lib/utils';
 import { AlertCircle, CheckCircle2, ChevronLeft, ChevronRight, Flag, RotateCcw, Wrench } from 'lucide-react';
 import { Chip, OutsLights } from './controls';
+import { PitchCounter } from './PitchCounter';
 
 type Pitcher = ScorePlayer & PositionedPlayer;
 
@@ -41,6 +42,7 @@ export function PitchingPanel({
   onChange,
   onSideRetired,
   halfLabel,
+  gameDate,
 }: {
   gameId: number;
   opponent: string;
@@ -53,6 +55,8 @@ export function PitchingPanel({
   onSideRetired?: (inning: number) => void;
   /** "Alta" o "Baja" del inning, según quién batea primero */
   halfLabel?: string;
+  /** Fecha del juego, para el descanso del pitcher */
+  gameDate: string;
 }) {
   const [inningOverride, setInningOverride] = useState<number | null>(null);
   const [chosenPitcher, setChosenPitcher] = useState<number | null>(null);
@@ -86,7 +90,7 @@ export function PitchingPanel({
     setSaving(true);
     setMessage(null);
     try {
-      const saved = (await addPitchingEvent({ game_id: gameId, player_id: pitcher.id, inning, event: code })) as PitchingEvent;
+      const saved = (await queuedInsert('pitching_events', { game_id: gameId, player_id: pitcher.id, inning, event: code })) as PitchingEvent;
       const next = [...events, saved];
       onChange(next);
       // Al tercer out se pasa solo al siguiente inning y nos toca batear
@@ -109,7 +113,7 @@ export function PitchingPanel({
     setSaving(true);
     setMessage(null);
     try {
-      await deletePitchingEvent(lastEvent.id);
+      await queuedDelete('pitching_events', lastEvent.id);
       onChange(events.filter((e) => e.id !== lastEvent.id));
       setInningOverride(null);
       const def = PITCH_EVENTS.find((d) => d.code === lastEvent.event);
@@ -191,6 +195,8 @@ export function PitchingPanel({
             ))}
           </div>
         )}
+
+        {pitcher && <PitchCounter key={pitcher.id} gameId={gameId} gameDate={gameDate} pitcher={pitcher} />}
 
         {/* Qué pasó con el bateador */}
         <div>

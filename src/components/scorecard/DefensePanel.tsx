@@ -7,7 +7,7 @@
 import { useState } from 'react';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { addFieldingError, deleteFieldingError } from '@/lib/supabase-queries';
+import { queuedDelete, queuedInsert } from '@/lib/offline-queue';
 import {
   changeSuggestions,
   errorsByPlayer,
@@ -66,7 +66,7 @@ export function DefensePanel({
     setSaving(true);
     setMessage(null);
     try {
-      const saved = (await addFieldingError({ game_id: gameId, player_id: player.id, inning, position })) as FieldingError;
+      const saved = (await queuedInsert('fielding_errors', { game_id: gameId, player_id: player.id, inning, position })) as FieldingError;
       onChange([...errors, saved]);
       setChoosing(false);
       const total = (counts.get(player.id) ?? 0) + 1;
@@ -85,7 +85,7 @@ export function DefensePanel({
     setSaving(true);
     setMessage(null);
     try {
-      await deleteFieldingError(lastError.id);
+      await queuedDelete('fielding_errors', lastError.id);
       onChange(errors.filter((e) => e.id !== lastError.id));
       setMessage({ type: 'success', text: `Se borró el error de ${playerName(lastError.player_id)}` });
     } catch (e) {

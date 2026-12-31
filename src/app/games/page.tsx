@@ -1,11 +1,12 @@
 // src/app/games/page.tsx
-import { getGames, getTeamStats } from '@/lib/supabase-queries';
+import { getGameRsvps, getGames, getTeamStats } from '@/lib/supabase-queries';
+import { supabase } from '@/lib/supabase';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import Link from 'next/link';
-import { Calendar, Trophy, TrendingUp, Target, Home, Plane, Plus } from 'lucide-react';
+import { Calendar, Trophy, TrendingUp, Target, Home, Plane, Plus, UserCheck } from 'lucide-react';
 import { GamesCalendar } from '@/components/GamesCalendar';
 import { AuthButton } from '@/components/AuthButton';
 import { ScorecardButton } from '@/components/ScorecardButton';
@@ -17,6 +18,14 @@ export const dynamic = 'force-dynamic';
 export default async function GamesPage() {
   const allGames = await getGames();
   const teamStats = await getTeamStats();
+  const [rsvps, startedAtBats, startedPitching] = await Promise.all([
+    getGameRsvps(),
+    supabase.from('at_bats').select('game_id'),
+    supabase.from('pitching_events').select('game_id'),
+  ]);
+  // Un juego sin resultado pero con jugadas anotadas se está jugando ahora
+  const started = new Set([...(startedAtBats.data ?? []), ...(startedPitching.data ?? [])].map((r) => r.game_id));
+  const goingTo = (gameId: number) => rsvps.filter((r) => r.game_id === gameId && r.status === 'yes').length;
 
   // Separar juegos pasados y próximos
   const today = new Date();
@@ -276,7 +285,7 @@ export default async function GamesPage() {
                   
                   <Card className="relative border-2 border-leather/30 hover:border-leather transition-all hover:shadow-2xl bg-card border-2">
                     <CardContent className="p-6">
-                      <div className="flex items-center justify-between gap-4">
+                      <div className="flex flex-wrap items-center justify-between gap-4">
                         
                         {/* VS Badge */}
                         <div className="w-16 h-16 rounded-2xl bg-clay text-clay-foreground flex items-center justify-center shrink-0 font-black text-xl shadow-lg">
@@ -308,9 +317,26 @@ export default async function GamesPage() {
                         </div>
 
                         {/* Status Badge */}
-                        <Badge variant="outline" className="border-leather text-leather shrink-0">
-                          Programado
-                        </Badge>
+                        {started.has(game.id) && game.result === null ? (
+                          <Link
+                            href={`/games/${game.id}/scorecard`}
+                            className="flex shrink-0 items-center gap-1.5 rounded-full bg-loss px-3 py-1 text-xs font-bold uppercase tracking-wider text-white"
+                          >
+                            <span className="h-2 w-2 animate-pulse rounded-full bg-white" aria-hidden />
+                            En vivo
+                          </Link>
+                        ) : (
+                          <Badge variant="outline" className="border-leather text-leather shrink-0">
+                            Programado
+                          </Badge>
+                        )}
+
+                        <Button asChild variant="outline" size="sm" className="shrink-0 gap-1.5">
+                          <Link href={`/games/${game.id}/confirmar`}>
+                            <UserCheck className="h-4 w-4" />
+                            {goingTo(game.id) > 0 ? `${goingTo(game.id)} van` : 'Confirmar asistencia'}
+                          </Link>
+                        </Button>
 
                         <ScorecardButton gameId={game.id} label="📋 Lineup y scorecard" />
 

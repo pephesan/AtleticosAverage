@@ -12,6 +12,7 @@ import { attendanceStatus, buildAutoLineup, MIN_AT_BATS_FOR_ORDER, STARTERS, typ
 import { cn } from '@/lib/utils';
 import { ArrowDown, ArrowUp, Clock, Sparkles, UserCheck, Wand2, X } from 'lucide-react';
 import { AttendancePanel } from './AttendancePanel';
+import type { GameRsvp } from '@/lib/supabase-queries';
 
 type RosterPlayer = ScorePlayer & { position?: string; secondary_positions?: string[] | null };
 type Slot = { player_id: number; position: string };
@@ -23,6 +24,7 @@ export function LineupSelector({
   hasAtBats,
   attendance,
   onAttendanceChange,
+  rsvps,
   stats,
   onSaved,
   onCancel,
@@ -33,6 +35,7 @@ export function LineupSelector({
   hasAtBats: boolean;
   attendance: AttendanceEntry[];
   onAttendanceChange: (attendance: AttendanceEntry[]) => void;
+  rsvps?: GameRsvp[];
   stats: BattingStats[];
   onSaved: () => Promise<void>;
   onCancel?: () => void;
@@ -147,6 +150,7 @@ export function LineupSelector({
             attendance={attendance}
             onChange={onAttendanceChange}
             lineupStarted={existingLineup.length > 0}
+            rsvps={rsvps}
           />
           <div className="flex flex-col gap-2 border-t pt-3 sm:flex-row sm:items-center sm:justify-between">
             <p className="text-xs text-muted-foreground">
