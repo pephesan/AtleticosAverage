@@ -12,8 +12,8 @@ export interface AtBatRow {
 }
 
 const HITS = ['1B', '2B', '3B', 'HR'];
-/** No cuentan como turno oficial */
-const NOT_AT_BAT = ['BB', 'HBP', 'SAC'];
+/** No cuentan como turno oficial: bases por bolas, golpeados y sacrificios */
+const NOT_AT_BAT = ['BB', 'HBP', 'SAC', 'SF'];
 
 /** Tipo de jugada guardado: "G6-3" (rola al SS) o "F8" (elevado al CF) → "G" / "F" */
 const baseCode = (code: string) => (/^[FGL]\d(-\d)?$/.test(code) ? code.charAt(0) : code);
@@ -30,13 +30,14 @@ export function computeBattingStats(atBats: AtBatRow[]) {
   const hits = codes.filter((c) => HITS.includes(c)).length;
   const walks = count('BB');
   const hitByPitch = count('HBP');
-  const sacrifices = count('SAC');
+  // Para el OBP solo cuenta el elevado de sacrificio, no el toque
+  const sacrificeFlies = count('SF');
   const atBatsCount = codes.filter((c) => !NOT_AT_BAT.includes(c)).length;
   const runs = atBats.reduce((sum, ab) => sum + (ab.runs_scored || 0), 0);
   const rbis = atBats.reduce((sum, ab) => sum + (ab.rbis || 0), 0);
 
   const avg = atBatsCount > 0 ? hits / atBatsCount : 0;
-  const plateAppearances = atBatsCount + walks + hitByPitch + sacrifices;
+  const plateAppearances = atBatsCount + walks + hitByPitch + sacrificeFlies;
   const obp = plateAppearances > 0 ? (hits + walks + hitByPitch) / plateAppearances : 0;
   const totalBases = singles + doubles * 2 + triples * 3 + homeRuns * 4;
   const slg = atBatsCount > 0 ? totalBases / atBatsCount : 0;

@@ -36,6 +36,7 @@ import { AttendancePanel } from './AttendancePanel';
 import { PitchingBox, PitchingPanel } from './PitchingPanel';
 import { InningChangeDialog, halfOf, type HalfSummary } from './InningChangeDialog';
 import { Linescore } from './Linescore';
+import { ShareBoxScoreButton } from './ShareBoxScoreButton';
 
 interface Game {
   id: number;
@@ -259,8 +260,11 @@ export function ScorecardView({ gameId }: { gameId: string }) {
           </div>
         </div>
 
+        {game.result && !isAuthenticated && <ShareBoxScoreButton gameId={id} opponent={game.opponent} />}
+
         {isAuthenticated && lineup.length > 0 && !editingLineup && (
           <div className="flex flex-wrap gap-2">
+            {game.result && <ShareBoxScoreButton gameId={id} opponent={game.opponent} />}
             <Button variant="outline" className="gap-2" onClick={() => setEditingLineup(true)}>
               <ListOrdered className="h-4 w-4" />
               Editar lineup

@@ -105,7 +105,7 @@ export function ScorecardGrid({
                     .sort((a, b) => a.inning - b.inning);
                   const slotAtBats = atBats.filter((ab) => ab.batting_order === slot.batting_order);
                   const hits = slotAtBats.filter((ab) => ['1B', '2B', '3B', 'HR'].includes(ab.result_type)).length;
-                  const abs = slotAtBats.filter((ab) => !['BB', 'HBP', 'SAC'].includes(ab.result_type)).length;
+                  const abs = slotAtBats.filter((ab) => !['BB', 'HBP', 'SAC', 'SF'].includes(ab.result_type)).length;
 
                   return (
                     <tr key={slot.id} className="border-b align-top">
