@@ -9,7 +9,7 @@ import { BaseballIcon } from '@/components/icons/baseball';
 
 export function TeamStatsChart({ playerStats, players }: { playerStats: any[]; players: any[] }) {
   // Top 5 bateadores para la gráfica
-  const top5Data = playerStats
+  const top5Data = [...playerStats]
     .sort((a, b) => b.batting_average - a.batting_average)
     .slice(0, 5)
     .map((stat) => {

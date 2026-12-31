@@ -4,6 +4,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Button } from '@/components/ui/button';
 import Link from 'next/link';
 import { EditStatsDialog } from '@/components/admin/EditStatsDialog';
+import { RecalculateStatsButton } from '@/components/admin/RecalculateStatsButton';
 
 export const dynamic = 'force-dynamic';
 
@@ -31,10 +32,14 @@ export default async function AdminStatsPage() {
         <div className="flex items-start gap-3">
           <span className="text-2xl">💡</span>
           <div>
-            <p className="font-semibold text-primary">Tip: Actualización de estadísticas</p>
+            <p className="font-semibold text-primary">Las estadísticas salen del scorecard</p>
             <p className="text-sm text-primary mt-1">
-              Las métricas AVG, OBP y SLG se calculan automáticamente basadas en los valores que ingreses.
+              Se recalculan solas al terminar un juego, al corregir una jugada de un juego terminado y al borrar un juego.
+              Si editas aquí a mano, el siguiente recálculo reemplazará esos números con lo anotado en el scorecard.
             </p>
+          </div>
+          <div className="ml-auto shrink-0">
+            <RecalculateStatsButton />
           </div>
         </div>
       </div>

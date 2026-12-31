@@ -16,6 +16,7 @@ import {
   getSubstitutions,
   deleteAtBat,
   deletePitchingEvent,
+  recalculateAllPlayerStats,
   updateAtBat,
 } from '@/lib/supabase-queries';
 import { currentOpponentInning, pitchersInOrder, pitchingLine, type PitchingEvent } from '@/lib/pitching';
@@ -160,6 +161,18 @@ export function ScorecardView({ gameId }: { gameId: string }) {
     .filter((p): p is RosterPlayer => !!p);
 
   const weBatFirst = game.location === 'away';
+
+  // Si el juego ya se terminó, una corrección también actualiza las estadísticas
+  const refreshAfterEdit = async () => {
+    await loadData();
+    if (game.result) {
+      try {
+        await recalculateAllPlayerStats();
+      } catch (error) {
+        console.error('Error recalculando estadísticas:', error);
+      }
+    }
+  };
 
   // Resumen de la mitad de inning que acaba de terminar
   const halfSummary = (end: { side: 'us' | 'them'; inning: number }): HalfSummary => {
@@ -392,7 +405,7 @@ export function ScorecardView({ gameId }: { gameId: string }) {
                 substitutions={substitutions}
                 target={target}
                 onTargetChange={setTarget}
-                onChanged={loadData}
+                onChanged={refreshAfterEdit}
                 onSubstitute={(battingOrder, inning) => setSubstitution({ battingOrder, inning })}
                 onSideRetired={(inning) => setHalfEnd({ side: 'us', inning })}
                 halfLabel={halfOf('us', weBatFirst) === 'alta' ? 'Alta' : 'Baja'}
@@ -408,7 +421,7 @@ export function ScorecardView({ gameId }: { gameId: string }) {
             highlight={isAuthenticated ? target ?? undefined : undefined}
             onPickCell={pickCell}
             onEditPlay={setEditingPlay}
-            onChanged={loadData}
+            onChanged={refreshAfterEdit}
           />
 
           <PitchingBox events={pitching} players={players} />
@@ -425,7 +438,7 @@ export function ScorecardView({ gameId }: { gameId: string }) {
           initialBattingOrder={substitution.battingOrder}
           initialInning={substitution.inning}
           onClose={() => setSubstitution(null)}
-          onSaved={loadData}
+          onSaved={refreshAfterEdit}
         />
       )}
 
@@ -434,7 +447,7 @@ export function ScorecardView({ gameId }: { gameId: string }) {
           atBat={editingPlay}
           player={editingPlay.player ?? players.find((p) => p.id === editingPlay.player_id)}
           onClose={() => setEditingPlay(null)}
-          onSaved={loadData}
+          onSaved={refreshAfterEdit}
         />
       )}
 
