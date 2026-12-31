@@ -5,6 +5,7 @@ import { computeBattingStats } from '@/lib/batting';
 import { loadSeasonData } from '@/lib/season-data';
 import { formatAverage, hitStreak, lastGames, ops, playerAttendance, playerGameLog } from '@/lib/team-stats';
 import { SeasonSelect } from '@/components/SeasonSelect';
+import { PlayerTrendChart } from '@/components/TrendCharts';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { secondaryPositions } from '@/lib/positions';
@@ -49,6 +50,23 @@ export default async function PlayerDetailPage({
   const recent = lastGames(playerId, log, data.atBats, 5);
   const streak = hitStreak(log);
   const attendance = playerAttendance(playerId, data.attendance);
+
+  // Promedio acumulado después de cada juego, del primero al último
+  const shortDate = (date: string) =>
+    new Date(`${date}T00:00:00`).toLocaleDateString('es-MX', { day: 'numeric', month: 'short' });
+  const chronological = [...log].reverse();
+  const trend = chronological.map(({ game, stats: line }, i) => {
+    const soFar = chronological.slice(0, i + 1);
+    const hits = soFar.reduce((sum, e) => sum + e.stats.hits, 0);
+    const atBatsSoFar = soFar.reduce((sum, e) => sum + e.stats.at_bats, 0);
+    return {
+      label: shortDate(game.date),
+      opponent: game.opponent,
+      avg: atBatsSoFar > 0 ? hits / atBatsSoFar : 0,
+      hits: line.hits,
+      atBats: line.at_bats,
+    };
+  });
 
   return (
     <div className="min-h-screen">
@@ -330,6 +348,19 @@ export default async function PlayerDetailPage({
                 </CardContent>
               </Card>
             </div>
+
+            {/* Tendencia */}
+            {trend.length >= 2 && (
+              <Card className="border-0 shadow-xl bg-card">
+                <CardHeader>
+                  <CardTitle className="text-2xl">Cómo ha ido su promedio</CardTitle>
+                  <CardDescription>Promedio acumulado después de cada juego</CardDescription>
+                </CardHeader>
+                <CardContent>
+                  <PlayerTrendChart points={trend} />
+                </CardContent>
+              </Card>
+            )}
 
             {/* Juego por juego */}
             <Card className="border-0 shadow-xl bg-card">

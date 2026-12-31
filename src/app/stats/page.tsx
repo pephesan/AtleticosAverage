@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Crown, Swords, Table2 } from 'lucide-react';
 import { TeamStatsChart } from '@/components/TeamStatsChart';
+import { TeamRunsChart } from '@/components/TrendCharts';
 import { IconBadge } from '@/components/IconBadge';
 import { BaseballIcon, BatIcon } from '@/components/icons/baseball';
 import { SeasonSelect } from '@/components/SeasonSelect';
@@ -115,6 +116,17 @@ export default async function StatsPage({ searchParams }: { searchParams: Promis
     ...appeared.filter((s) => s.at_bats < minAtBats).sort((a, b) => b.at_bats - a.at_bats),
   ];
   const opponents = recordVsOpponents(games);
+  // Juegos terminados, del primero al último, para la gráfica de carreras
+  const runsByGame = games
+    .filter((g) => g.result !== null)
+    .sort((x, y) => x.date.localeCompare(y.date) || x.id - y.id)
+    .map((g) => ({
+      label: new Date(`${g.date}T00:00:00`).toLocaleDateString('es-MX', { day: 'numeric', month: 'short' }),
+      opponent: g.opponent,
+      runsFor: g.score_us ?? 0,
+      runsAgainst: g.score_them ?? 0,
+      result: g.result as 'W' | 'L' | 'T',
+    }));
   const b = team.batting;
 
   return (
@@ -180,6 +192,18 @@ export default async function StatsPage({ searchParams }: { searchParams: Promis
             ))}
           </div>
         </section>
+
+        {runsByGame.length > 0 && (
+          <Card className="border-0 bg-card shadow-xl">
+            <CardHeader>
+              <CardTitle className="text-2xl">Carreras por juego</CardTitle>
+              <CardDescription>A favor y en contra en cada juego terminado</CardDescription>
+            </CardHeader>
+            <CardContent>
+              <TeamRunsChart points={runsByGame} />
+            </CardContent>
+          </Card>
+        )}
 
         {qualified.length > 0 && <TeamStatsChart playerStats={qualified} players={players} />}
 

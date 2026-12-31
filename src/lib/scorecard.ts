@@ -27,7 +27,8 @@ export const RESULTS: ResultDef[] = [
   { code: 'G', label: 'Rola', hint: 'Por el piso, out en base', group: 'out', outs: 1, fielder: true },
   { code: 'L', label: 'Línea', hint: 'Batazo directo atrapado', group: 'out', outs: 1, fielder: true },
   { code: 'DP', label: 'Doble play', hint: '2 outs en la jugada', group: 'out', outs: 2, noRbi: true },
-  { code: 'SAC', label: 'Sacrificio', hint: 'Out a propósito para avanzar corredores', group: 'out', outs: 1 },
+  { code: 'SF', label: 'Elevado de sacrificio', hint: 'Lo atraparon pero entró la carrera', group: 'out', outs: 1 },
+  { code: 'SAC', label: 'Toque de sacrificio', hint: 'Tocó la bola para avanzar corredores', group: 'out', outs: 1 },
 
   { code: 'BB', label: 'Base por bolas', hint: '4 bolas', group: 'onbase', outs: 0 },
   { code: 'HBP', label: 'Golpeado', hint: 'Le pegó el lanzamiento', group: 'onbase', outs: 0 },
@@ -59,7 +60,7 @@ export const EXTRA_HITTER = 'EH';
 
 const HITS = ['1B', '2B', '3B', 'HR'];
 /** No cuentan como turno oficial (VB) */
-const NOT_AT_BAT = ['BB', 'HBP', 'SAC'];
+const NOT_AT_BAT = ['BB', 'HBP', 'SAC', 'SF'];
 
 /** Código guardado → definición. Acepta los códigos antiguos (F7, G6-3, ...). */
 export function getResultDef(code: string): ResultDef | undefined {
