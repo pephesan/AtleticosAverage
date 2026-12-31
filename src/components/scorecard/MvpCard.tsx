@@ -22,7 +22,7 @@ export function MvpCard({
   if (!mvp || !player) return null;
 
   return (
-    <div className="flex items-center gap-4 rounded-xl border-2 border-gold bg-gold/10 px-5 py-4">
+    <div className="mvp-reveal flex items-center gap-4 rounded-xl border-2 border-gold bg-gold/10 px-5 py-4">
       <Trophy className="h-10 w-10 shrink-0 text-gold" aria-hidden />
       <div className="min-w-0">
         <p className="font-display text-xs uppercase tracking-[0.3em] text-muted-foreground">Jugador del juego</p>
