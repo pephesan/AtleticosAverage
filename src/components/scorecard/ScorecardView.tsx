@@ -35,6 +35,7 @@ import { FinishGameDialog } from './FinishGameDialog';
 import { AttendancePanel } from './AttendancePanel';
 import { PitchingBox, PitchingPanel } from './PitchingPanel';
 import { InningChangeDialog, halfOf, type HalfSummary } from './InningChangeDialog';
+import { Linescore } from './Linescore';
 
 interface Game {
   id: number;
@@ -271,6 +272,14 @@ export function ScorecardView({ gameId }: { gameId: string }) {
           </div>
         )}
       </div>
+
+      <Linescore
+        atBats={atBats}
+        pitching={pitching}
+        opponent={game.opponent}
+        weBatFirst={game.location === 'away'}
+        theirFinalRuns={game.score_them}
+      />
 
       {showLineupBuilder ? (
         <LineupSelector

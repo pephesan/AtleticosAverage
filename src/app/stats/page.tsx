@@ -1,361 +1,375 @@
 // src/app/stats/page.tsx
-import { getPlayers, getPlayerStats, getTeamStats } from '@/lib/supabase-queries';
+// Estadísticas de la temporada: equipo, líderes, tabla de bateo y récord
+// contra cada rival. Todo se calcula desde las jugadas del scorecard.
+import Link from 'next/link';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import Link from 'next/link';
-import { Trophy, Target, Zap, Award, Crown, Plus } from 'lucide-react';
+import { Crown, Swords, Table2 } from 'lucide-react';
 import { TeamStatsChart } from '@/components/TeamStatsChart';
 import { IconBadge } from '@/components/IconBadge';
 import { BaseballIcon, BatIcon } from '@/components/icons/baseball';
+import { SeasonSelect } from '@/components/SeasonSelect';
 import { qualifyingAtBats } from '@/lib/batting';
+import { formatRate } from '@/lib/pitching';
+import { loadSeasonData } from '@/lib/season-data';
+import {
+  battingByPlayer,
+  formatAverage,
+  formatRecord,
+  ops,
+  playerAttendance,
+  recordVsOpponents,
+  teamSummary,
+  winPct,
+  type BattingStats,
+} from '@/lib/team-stats';
+import { cn } from '@/lib/utils';
+import type { PlayerDB } from '@/types';
 
 export const dynamic = 'force-dynamic';
 
-export default async function StatsPage() {
-  const players = await getPlayers();
-  const playerStats = await getPlayerStats();
-  const teamStats = await getTeamStats();
+const RANK_STYLE = ['bg-gold text-gold-foreground', 'bg-leather text-leather-foreground', 'bg-clay text-clay-foreground'];
 
-  if (!teamStats) {
-    return <div>Error cargando datos</div>;
-  }
+function LeaderList({
+  rows,
+  players,
+  value,
+  unit,
+  empty,
+}: {
+  rows: BattingStats[];
+  players: PlayerDB[];
+  value: (s: BattingStats) => string | number;
+  unit: (s: BattingStats) => string;
+  empty: string;
+}) {
+  if (rows.length === 0) return <p className="py-8 text-center text-muted-foreground">{empty}</p>;
+  return (
+    <div className="space-y-2">
+      {rows.map((stat, index) => {
+        const player = players.find((p) => p.id === stat.player_id);
+        return (
+          <Link key={stat.player_id} href={`/players/${stat.player_id}`} className="group block">
+            <div className="flex items-center gap-4 rounded-xl border-2 border-transparent p-3 transition-colors hover:border-primary hover:bg-primary/10">
+              <div
+                className={cn(
+                  'flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-lg font-black',
+                  RANK_STYLE[index] ?? 'bg-muted text-foreground'
+                )}
+              >
+                {index + 1}
+              </div>
+              <div className="flex min-w-0 flex-1 items-center gap-3">
+                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-leather font-bold text-leather-foreground">
+                  {player?.number}
+                </div>
+                <div className="min-w-0">
+                  <p className="truncate font-bold transition-colors group-hover:text-primary">{player?.name}</p>
+                  <p className="text-sm text-muted-foreground">{player?.position}</p>
+                </div>
+              </div>
+              <div className="shrink-0 text-right">
+                <p className="text-3xl font-black text-primary">{value(stat)}</p>
+                <p className="text-xs text-muted-foreground">{unit(stat)}</p>
+              </div>
+            </div>
+          </Link>
+        );
+      })}
+    </div>
+  );
+}
 
-  // Rankings. El de promedio pide un mínimo de turnos para que un 1 de 1 no quede primero.
-  const minAtBats = qualifyingAtBats(teamStats.games_played);
-  const qualifiedStats = playerStats.filter((s) => s.at_bats >= minAtBats);
-  const topBatters = [...qualifiedStats]
-    .sort((a, b) => b.batting_average - a.batting_average)
-    .slice(0, 10)
-    .map((stat, index) => ({
-      ...stat,
-      player: players.find(p => p.id === stat.player_id),
-      rank: index + 1
-    }));
+function TeamCard({ label, value, note }: { label: string; value: string; note?: string }) {
+  return (
+    <Card className="scoreboard-panel border-4 border-leather shadow-lg">
+      <CardContent className="pt-6">
+        <p className="font-display text-xs uppercase tracking-[0.3em] text-scoreboard-muted">{label}</p>
+        <p className="font-scoreboard scoreboard-glow mt-1 text-4xl">{value}</p>
+        {note && <p className="mt-1 text-sm text-scoreboard-muted">{note}</p>}
+      </CardContent>
+    </Card>
+  );
+}
 
-  const topHomeRuns = [...playerStats]
-    .filter((s) => s.home_runs > 0)
-    .sort((a, b) => b.home_runs - a.home_runs)
-    .slice(0, 10)
-    .map((stat, index) => ({
-      ...stat,
-      player: players.find(p => p.id === stat.player_id),
-      rank: index + 1
-    }));
+export default async function StatsPage({ searchParams }: { searchParams: Promise<{ temporada?: string }> }) {
+  const { temporada } = await searchParams;
+  const data = await loadSeasonData(temporada);
+  const { players, games, atBats, pitching, attendance } = data;
 
-  const topRBI = [...playerStats]
-    .filter((s) => s.rbi > 0)
-    .sort((a, b) => b.rbi - a.rbi)
-    .slice(0, 10)
-    .map((stat, index) => ({
-      ...stat,
-      player: players.find(p => p.id === stat.player_id),
-      rank: index + 1
-    }));
+  const team = teamSummary(games, atBats, pitching);
+  const batting = battingByPlayer(
+    players.map((p) => p.id),
+    atBats
+  );
+  const appeared = batting.filter((s) => s.at_bats + s.walks > 0 || s.runs > 0);
+  const minAtBats = qualifyingAtBats(team.gamesPlayed);
+  const qualified = appeared.filter((s) => s.at_bats >= minAtBats);
+  const top = (list: BattingStats[], value: (s: BattingStats) => number) =>
+    [...list].filter((s) => value(s) > 0).sort((a, b) => value(b) - value(a)).slice(0, 10);
 
-  const topStolenBases = [...playerStats]
-    .filter((s) => s.stolen_bases > 0)
-    .sort((a, b) => b.stolen_bases - a.stolen_bases)
-    .slice(0, 10)
-    .map((stat, index) => ({
-      ...stat,
-      player: players.find(p => p.id === stat.player_id),
-      rank: index + 1
-    }));
+  // Tabla: primero los que califican (por promedio), luego el resto por turnos
+  const table = [
+    ...[...qualified].sort((a, b) => b.batting_average - a.batting_average),
+    ...appeared.filter((s) => s.at_bats < minAtBats).sort((a, b) => b.at_bats - a.at_bats),
+  ];
+  const opponents = recordVsOpponents(games);
+  const b = team.batting;
 
   return (
     <div className="min-h-screen">
-      <div className="container mx-auto px-4 py-8 space-y-8">
-        
-        {/* Header */}
-        <div className="flex items-center justify-between">
+      <div className="container mx-auto space-y-8 px-4 py-8">
+        {/* Encabezado */}
+        <div className="flex flex-wrap items-center justify-between gap-4">
           <div className="flex items-center gap-3">
             <IconBadge tone="clay" size="md">
               <BatIcon />
             </IconBadge>
             <div>
-              <h1 className="text-3xl font-black text-foreground dark:text-white">
-                Estadísticas
-              </h1>
-              <p className="text-muted-foreground">Análisis completo de rendimiento</p>
+              <h1 className="text-3xl font-black text-foreground dark:text-white">Estadísticas</h1>
+              <p className="text-muted-foreground">{data.seasonLabel}</p>
             </div>
           </div>
-          <Button asChild className="gap-2 font-display uppercase tracking-wider">
-            <Link href="/stats/pitchers">
-              <BaseballIcon />
-              Pitcheo
-            </Link>
-          </Button>
+          <div className="flex flex-wrap items-center gap-3">
+            <SeasonSelect seasons={data.seasons} season={data.season} basePath="/stats" />
+            <Button asChild className="gap-2 font-display uppercase tracking-wider">
+              <Link href={`/stats/pitchers?temporada=${data.season}`}>
+                <BaseballIcon />
+                Pitcheo
+              </Link>
+            </Button>
+          </div>
         </div>
 
-        {/* Team Overview */}
-        <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-          
-          <Card className="border-4 border-leather shadow-lg scoreboard-panel hover:scale-105 transition-transform">
-            <CardContent className="pt-6">
-              <div className="flex items-center justify-between mb-2">
-                <Target className="w-8 h-8 opacity-80" />
+        {/* Equipo */}
+        <section className="space-y-4">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            <TeamCard
+              label="Récord"
+              value={formatRecord(team.record)}
+              note={`${formatAverage(winPct(team.record))} de ganados · ${team.gamesPlayed} juegos`}
+            />
+            <TeamCard
+              label="Carreras"
+              value={`${team.runsFor}-${team.runsAgainst}`}
+              note={`A favor y en contra · diferencia ${team.runDiff > 0 ? '+' : ''}${team.runDiff}`}
+            />
+            <TeamCard
+              label="Bateo del equipo"
+              value={formatAverage(b.batting_average)}
+              note={`OBP ${formatAverage(b.on_base_percentage)} · SLG ${formatAverage(b.slugging_percentage)} · OPS ${formatAverage(ops(b))}`}
+            />
+            <TeamCard
+              label="Pitcheo del equipo"
+              value={formatRate(team.era)}
+              note={`ERA · WHIP ${formatRate(team.whip)} · ${team.pitching.strikeouts} ponches`}
+            />
+          </div>
+          <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+            {[
+              ['De local', formatRecord(team.home)],
+              ['De visitante', formatRecord(team.away)],
+              ['Carreras por juego', team.runsPerGame.toFixed(1)],
+              ['Permitidas por juego', team.runsAgainstPerGame.toFixed(1)],
+            ].map(([label, value]) => (
+              <div key={label} className="rounded-xl bg-muted p-4 text-center">
+                <p className="font-scoreboard text-2xl">{value}</p>
+                <p className="text-xs uppercase tracking-wider text-muted-foreground">{label}</p>
               </div>
-              <p className="text-5xl font-black mb-1">
-                .{(teamStats.team_batting_average * 1000).toFixed(0)}
-              </p>
-              <p className="text-scoreboard-muted font-medium">Promedio del Equipo</p>
-            </CardContent>
-          </Card>
+            ))}
+          </div>
+        </section>
 
-          <Card className="border-4 border-leather shadow-lg scoreboard-panel hover:scale-105 transition-transform">
-            <CardContent className="pt-6">
-              <div className="flex items-center justify-between mb-2">
-                <Zap className="w-8 h-8 opacity-80" />
-              </div>
-              <p className="text-5xl font-black mb-1">{teamStats.total_runs}</p>
-              <p className="text-scoreboard-muted font-medium">Carreras Totales</p>
-            </CardContent>
-          </Card>
+        {qualified.length > 0 && <TeamStatsChart playerStats={qualified} players={players} />}
 
-          <Card className="border-4 border-leather shadow-lg scoreboard-panel hover:scale-105 transition-transform">
-            <CardContent className="pt-6">
-              <div className="flex items-center justify-between mb-2">
-                <Trophy className="w-8 h-8 opacity-80" />
-              </div>
-              <p className="text-5xl font-black mb-1">{teamStats.total_hits}</p>
-              <p className="text-scoreboard-muted font-medium">Hits Totales</p>
-            </CardContent>
-          </Card>
-
-          <Card className="border-4 border-leather shadow-lg scoreboard-panel hover:scale-105 transition-transform">
-            <CardContent className="pt-6">
-              <div className="flex items-center justify-between mb-2">
-                <Award className="w-8 h-8 opacity-80" />
-              </div>
-              <p className="text-5xl font-black mb-1">{players.length}</p>
-              <p className="text-scoreboard-muted font-medium">Jugadores Activos</p>
-            </CardContent>
-          </Card>
-        </div>
-
-        {/* Charts */}
-        <TeamStatsChart playerStats={qualifiedStats} players={players} />
-
-        {/* Rankings Tabs */}
-        <Card className="border-0 shadow-xl bg-card backdrop-blur-xl">
+        {/* Líderes */}
+        <Card className="border-0 bg-card shadow-xl">
           <CardHeader>
             <div className="flex items-center gap-3">
               <IconBadge tone="gold" size="sm">
                 <Crown />
               </IconBadge>
               <div>
-                <CardTitle className="text-2xl">Rankings de Líderes</CardTitle>
+                <CardTitle className="text-2xl">Líderes</CardTitle>
                 <CardDescription>
-                  Top 10 por categoría. Para promedio se necesitan {minAtBats}+ turnos al bat (2 por juego del equipo).
+                  Top 10 por categoría. Promedio y OPS piden {minAtBats}+ turnos al bat (2 por juego del equipo).
                 </CardDescription>
               </div>
             </div>
           </CardHeader>
           <CardContent>
             <Tabs defaultValue="avg" className="w-full">
-              <TabsList className="grid w-full grid-cols-4 h-12 bg-muted">
-                <TabsTrigger value="avg" className="data-[state=active]:bg-primary data-[state=active]:text-white">
-                  Promedio
-                </TabsTrigger>
-                <TabsTrigger value="hr" className="data-[state=active]:bg-clay data-[state=active]:text-white">
-                  Home Runs
-                </TabsTrigger>
-                <TabsTrigger value="rbi" className="data-[state=active]:bg-win data-[state=active]:text-white">
-                  RBI
-                </TabsTrigger>
-                <TabsTrigger value="sb" className="data-[state=active]:bg-leather data-[state=active]:text-white">
-                  Bases Robadas
-                </TabsTrigger>
+              <TabsList className="grid h-auto w-full grid-cols-3 bg-muted sm:grid-cols-6">
+                <TabsTrigger value="avg">Promedio</TabsTrigger>
+                <TabsTrigger value="ops">OPS</TabsTrigger>
+                <TabsTrigger value="hr">Jonrones</TabsTrigger>
+                <TabsTrigger value="rbi">Impulsadas</TabsTrigger>
+                <TabsTrigger value="r">Carreras</TabsTrigger>
+                <TabsTrigger value="sb">Robos</TabsTrigger>
               </TabsList>
-
-              {/* Promedio */}
               <TabsContent value="avg" className="mt-6">
-                <div className="space-y-3">
-                  {topBatters.map((stat) => (
-                    <Link 
-                      key={stat.player_id} 
-                      href={`/players/${stat.player_id}`}
-                      className="block group"
-                    >
-                      <div className="flex items-center gap-4 p-4 rounded-xl hover:bg-primary/10 transition-colors border-2 border-transparent hover:border-primary">
-                        
-                        {/* Rank */}
-                        <div className={`
-                          w-12 h-12 rounded-xl flex items-center justify-center font-black text-lg shrink-0
-                          ${stat.rank === 1 ? 'bg-gold text-gold-foreground' : ''}
-                          ${stat.rank === 2 ? 'bg-leather text-leather-foreground' : ''}
-                          ${stat.rank === 3 ? 'bg-clay text-clay-foreground' : ''}
-                          ${stat.rank > 3 ? 'bg-muted text-foreground' : ''}
-                        `}>
-                          {stat.rank}
-                        </div>
-
-                        {/* Player */}
-                        <div className="flex items-center gap-3 flex-1 min-w-0">
-                          <div className="w-10 h-10 rounded-lg bg-leather text-leather-foreground flex items-center justify-center font-bold shrink-0">
-                            {stat.player?.number}
-                          </div>
-                          <div className="flex-1 min-w-0">
-                            <p className="font-bold text-base truncate group-hover:text-primary transition-colors">
-                              {stat.player?.name}
-                            </p>
-                            <p className="text-sm text-muted-foreground">{stat.player?.position}</p>
-                          </div>
-                        </div>
-
-                        {/* Stat */}
-                        <div className="text-right shrink-0">
-                          <p className="text-3xl font-black text-primary">
-                            .{(stat.batting_average * 1000).toFixed(0)}
-                          </p>
-                          <p className="text-xs text-muted-foreground">{stat.at_bats} AB</p>
-                        </div>
-                      </div>
-                    </Link>
-                  ))}
-                </div>
+                <LeaderList
+                  rows={top(qualified, (s) => s.batting_average)}
+                  players={players}
+                  value={(s) => formatAverage(s.batting_average)}
+                  unit={(s) => `${s.hits}-${s.at_bats}`}
+                  empty={`Todavía nadie tiene ${minAtBats} turnos al bat.`}
+                />
               </TabsContent>
-
-              {/* Home Runs */}
+              <TabsContent value="ops" className="mt-6">
+                <LeaderList
+                  rows={top(qualified, ops)}
+                  players={players}
+                  value={(s) => formatAverage(ops(s))}
+                  unit={(s) => `OBP ${formatAverage(s.on_base_percentage)} · SLG ${formatAverage(s.slugging_percentage)}`}
+                  empty={`Todavía nadie tiene ${minAtBats} turnos al bat.`}
+                />
+              </TabsContent>
               <TabsContent value="hr" className="mt-6">
-                <div className="space-y-3">
-                  {topHomeRuns.map((stat) => (
-                    <Link 
-                      key={stat.player_id} 
-                      href={`/players/${stat.player_id}`}
-                      className="block group"
-                    >
-                      <div className="flex items-center gap-4 p-4 rounded-xl hover:bg-clay/10 transition-colors border-2 border-transparent hover:border-clay">
-                        
-                        <div className={`
-                          w-12 h-12 rounded-xl flex items-center justify-center font-black text-lg shrink-0
-                          ${stat.rank === 1 ? 'bg-gold text-gold-foreground' : ''}
-                          ${stat.rank === 2 ? 'bg-leather text-leather-foreground' : ''}
-                          ${stat.rank === 3 ? 'bg-clay text-clay-foreground' : ''}
-                          ${stat.rank > 3 ? 'bg-muted text-foreground' : ''}
-                        `}>
-                          {stat.rank}
-                        </div>
-
-                        <div className="flex items-center gap-3 flex-1 min-w-0">
-                          <div className="w-10 h-10 rounded-lg bg-leather text-leather-foreground flex items-center justify-center font-bold shrink-0">
-                            {stat.player?.number}
-                          </div>
-                          <div className="flex-1 min-w-0">
-                            <p className="font-bold text-base truncate group-hover:text-clay transition-colors">
-                              {stat.player?.name}
-                            </p>
-                            <p className="text-sm text-muted-foreground">{stat.player?.position}</p>
-                          </div>
-                        </div>
-
-                        <div className="text-right shrink-0">
-                          <p className="text-3xl font-black text-clay">
-                            {stat.home_runs}
-                          </p>
-                          <p className="text-xs text-muted-foreground">HR</p>
-                        </div>
-                      </div>
-                    </Link>
-                  ))}
-                </div>
+                <LeaderList rows={top(appeared, (s) => s.home_runs)} players={players} value={(s) => s.home_runs} unit={() => 'HR'} empty="Nadie ha conectado jonrón." />
               </TabsContent>
-
-              {/* RBI */}
               <TabsContent value="rbi" className="mt-6">
-                <div className="space-y-3">
-                  {topRBI.map((stat) => (
-                    <Link 
-                      key={stat.player_id} 
-                      href={`/players/${stat.player_id}`}
-                      className="block group"
-                    >
-                      <div className="flex items-center gap-4 p-4 rounded-xl hover:bg-win/10 transition-colors border-2 border-transparent hover:border-win">
-                        
-                        <div className={`
-                          w-12 h-12 rounded-xl flex items-center justify-center font-black text-lg shrink-0
-                          ${stat.rank === 1 ? 'bg-gold text-gold-foreground' : ''}
-                          ${stat.rank === 2 ? 'bg-leather text-leather-foreground' : ''}
-                          ${stat.rank === 3 ? 'bg-clay text-clay-foreground' : ''}
-                          ${stat.rank > 3 ? 'bg-muted text-foreground' : ''}
-                        `}>
-                          {stat.rank}
-                        </div>
-
-                        <div className="flex items-center gap-3 flex-1 min-w-0">
-                          <div className="w-10 h-10 rounded-lg bg-leather text-leather-foreground flex items-center justify-center font-bold shrink-0">
-                            {stat.player?.number}
-                          </div>
-                          <div className="flex-1 min-w-0">
-                            <p className="font-bold text-base truncate group-hover:text-win transition-colors">
-                              {stat.player?.name}
-                            </p>
-                            <p className="text-sm text-muted-foreground">{stat.player?.position}</p>
-                          </div>
-                        </div>
-
-                        <div className="text-right shrink-0">
-                          <p className="text-3xl font-black text-win">
-                            {stat.rbi}
-                          </p>
-                          <p className="text-xs text-muted-foreground">RBI</p>
-                        </div>
-                      </div>
-                    </Link>
-                  ))}
-                </div>
+                <LeaderList rows={top(appeared, (s) => s.rbi)} players={players} value={(s) => s.rbi} unit={() => 'CI'} empty="Nadie ha impulsado carreras." />
               </TabsContent>
-
-              {/* Stolen Bases */}
+              <TabsContent value="r" className="mt-6">
+                <LeaderList rows={top(appeared, (s) => s.runs)} players={players} value={(s) => s.runs} unit={() => 'C'} empty="Nadie ha anotado carreras." />
+              </TabsContent>
               <TabsContent value="sb" className="mt-6">
-                <div className="space-y-3">
-                  {topStolenBases.map((stat) => (
-                    <Link 
-                      key={stat.player_id} 
-                      href={`/players/${stat.player_id}`}
-                      className="block group"
-                    >
-                      <div className="flex items-center gap-4 p-4 rounded-xl hover:bg-leather/10 transition-colors border-2 border-transparent hover:border-leather">
-                        
-                        <div className={`
-                          w-12 h-12 rounded-xl flex items-center justify-center font-black text-lg shrink-0
-                          ${stat.rank === 1 ? 'bg-gold text-gold-foreground' : ''}
-                          ${stat.rank === 2 ? 'bg-leather text-leather-foreground' : ''}
-                          ${stat.rank === 3 ? 'bg-clay text-clay-foreground' : ''}
-                          ${stat.rank > 3 ? 'bg-muted text-foreground' : ''}
-                        `}>
-                          {stat.rank}
-                        </div>
-
-                        <div className="flex items-center gap-3 flex-1 min-w-0">
-                          <div className="w-10 h-10 rounded-lg bg-leather text-leather-foreground flex items-center justify-center font-bold shrink-0">
-                            {stat.player?.number}
-                          </div>
-                          <div className="flex-1 min-w-0">
-                            <p className="font-bold text-base truncate group-hover:text-leather transition-colors">
-                              {stat.player?.name}
-                            </p>
-                            <p className="text-sm text-muted-foreground">{stat.player?.position}</p>
-                          </div>
-                        </div>
-
-                        <div className="text-right shrink-0">
-                          <p className="text-3xl font-black text-leather">
-                            {stat.stolen_bases}
-                          </p>
-                          <p className="text-xs text-muted-foreground">SB</p>
-                        </div>
-                      </div>
-                    </Link>
-                  ))}
-                </div>
+                <LeaderList rows={top(appeared, (s) => s.stolen_bases)} players={players} value={(s) => s.stolen_bases} unit={() => 'BR'} empty="Nadie ha robado base." />
               </TabsContent>
             </Tabs>
           </CardContent>
         </Card>
 
+        {/* Tabla completa */}
+        <Card className="shadow-xl">
+          <CardHeader>
+            <div className="flex items-center gap-3">
+              <IconBadge tone="leather" size="sm">
+                <Table2 />
+              </IconBadge>
+              <div>
+                <CardTitle className="text-2xl">Bateo de todos</CardTitle>
+                <CardDescription>Primero los que califican, por promedio</CardDescription>
+              </div>
+            </div>
+          </CardHeader>
+          <CardContent className="overflow-x-auto">
+            {table.length === 0 ? (
+              <p className="py-8 text-center text-muted-foreground">Todavía no hay turnos anotados en esta temporada.</p>
+            ) : (
+              <>
+                <table className="w-full min-w-[900px] text-sm">
+                  <thead>
+                    <tr className="text-xs uppercase tracking-wider text-muted-foreground">
+                      <th className="pb-2 text-left font-medium">Jugador</th>
+                      {['J', 'VB', 'C', 'H', '2B', '3B', 'HR', 'CI', 'BB', 'K', 'BR', 'AVG', 'OBP', 'SLG', 'OPS', 'Asist.'].map((h) => (
+                        <th key={h} className="pb-2 text-center font-medium">
+                          {h}
+                        </th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {table.map((s) => {
+                      const player = players.find((p) => p.id === s.player_id)!;
+                      const att = playerAttendance(s.player_id, attendance);
+                      const isQualified = s.at_bats >= minAtBats;
+                      return (
+                        <tr key={s.player_id} className={cn('border-t', !isQualified && 'text-muted-foreground')}>
+                          <td className="py-2.5">
+                            <Link href={`/players/${player.id}`} className="font-semibold hover:text-primary hover:underline">
+                              #{player.number} {player.name}
+                            </Link>
+                          </td>
+                          {[
+                            s.games_played,
+                            s.at_bats,
+                            s.runs,
+                            s.hits,
+                            s.doubles,
+                            s.triples,
+                            s.home_runs,
+                            s.rbi,
+                            s.walks,
+                            s.strikeouts,
+                            s.stolen_bases,
+                            formatAverage(s.batting_average),
+                            formatAverage(s.on_base_percentage),
+                            formatAverage(s.slugging_percentage),
+                            formatAverage(ops(s)),
+                            att.pct === null ? '-' : `${Math.round(att.pct * 100)}%`,
+                          ].map((v, i) => (
+                            <td key={i} className="py-2.5 text-center font-scoreboard">
+                              {v}
+                            </td>
+                          ))}
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+                <p className="mt-3 text-xs text-muted-foreground">
+                  J = juegos · VB = veces al bat · C = carreras anotadas · CI = carreras impulsadas · BB = bases por bolas · K =
+                  ponches · BR = bases robadas · OPS = OBP + SLG · Asist. = de los juegos en que se pasó lista, a cuántos vino.
+                  En gris, los que aún no tienen {minAtBats} turnos.
+                </p>
+              </>
+            )}
+          </CardContent>
+        </Card>
+
+        {/* Contra cada rival */}
+        <Card className="shadow-xl">
+          <CardHeader>
+            <div className="flex items-center gap-3">
+              <IconBadge tone="clay" size="sm">
+                <Swords />
+              </IconBadge>
+              <div>
+                <CardTitle className="text-2xl">Contra cada rival</CardTitle>
+                <CardDescription>Récord y carreras a favor y en contra</CardDescription>
+              </div>
+            </div>
+          </CardHeader>
+          <CardContent className="overflow-x-auto">
+            {opponents.length === 0 ? (
+              <p className="py-8 text-center text-muted-foreground">Todavía no hay juegos terminados en esta temporada.</p>
+            ) : (
+              <table className="w-full min-w-[480px] text-sm">
+                <thead>
+                  <tr className="text-xs uppercase tracking-wider text-muted-foreground">
+                    <th className="pb-2 text-left font-medium">Rival</th>
+                    {['J', 'Récord', 'CF', 'CC', 'Dif.'].map((h) => (
+                      <th key={h} className="pb-2 text-center font-medium">
+                        {h}
+                      </th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {opponents.map((o) => {
+                    const diff = o.runsFor - o.runsAgainst;
+                    return (
+                      <tr key={o.opponent} className="border-t">
+                        <td className="py-2.5 font-semibold">{o.opponent}</td>
+                        <td className="py-2.5 text-center font-scoreboard">{o.games}</td>
+                        <td className="py-2.5 text-center font-scoreboard">{formatRecord(o)}</td>
+                        <td className="py-2.5 text-center font-scoreboard">{o.runsFor}</td>
+                        <td className="py-2.5 text-center font-scoreboard">{o.runsAgainst}</td>
+                        <td className={cn('py-2.5 text-center font-scoreboard', diff > 0 && 'text-win', diff < 0 && 'text-loss')}>
+                          {diff > 0 ? `+${diff}` : diff}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            )}
+            <p className="mt-3 text-xs text-muted-foreground">CF = carreras a favor · CC = carreras en contra</p>
+          </CardContent>
+        </Card>
       </div>
     </div>
   );

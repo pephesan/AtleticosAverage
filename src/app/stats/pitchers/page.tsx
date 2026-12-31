@@ -1,7 +1,8 @@
 // src/app/stats/pitchers/page.tsx
 // Apartado de pitcheo: líderes y tabla de la temporada por pitcher.
 import Link from 'next/link';
-import { getGames, getPitchingEvents, getPlayers } from '@/lib/supabase-queries';
+import { loadSeasonData } from '@/lib/season-data';
+import { SeasonSelect } from '@/components/SeasonSelect';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { IconBadge } from '@/components/IconBadge';
@@ -13,10 +14,8 @@ import {
   seasonPitching,
   strikeoutsPerGame,
   whip,
-  type PitchingEvent,
   type SeasonPitching,
 } from '@/lib/pitching';
-import type { GameDB, PlayerDB } from '@/types';
 import { ArrowLeft, Flame, ShieldCheck, Trophy, Target } from 'lucide-react';
 
 export const dynamic = 'force-dynamic';
@@ -24,12 +23,10 @@ export const dynamic = 'force-dynamic';
 /** Outs mínimos para entrar a los líderes de ERA y WHIP (3 entradas) */
 const MIN_OUTS_FOR_RATES = 9;
 
-export default async function PitchersStatsPage() {
-  const [players, events, games] = await Promise.all([
-    getPlayers() as Promise<PlayerDB[]>,
-    getPitchingEvents() as Promise<PitchingEvent[]>,
-    getGames() as Promise<GameDB[]>,
-  ]);
+export default async function PitchersStatsPage({ searchParams }: { searchParams: Promise<{ temporada?: string }> }) {
+  const { temporada } = await searchParams;
+  const data = await loadSeasonData(temporada);
+  const { players, pitching: events, games } = data;
 
   const playerOf = (id: number) => players.find((p) => p.id === id);
   const season = seasonPitching(events, games)
@@ -63,15 +60,18 @@ export default async function PitchersStatsPage() {
             </IconBadge>
             <div>
               <h1 className="text-3xl font-black">Pitcheo</h1>
-              <p className="text-muted-foreground">Estadísticas de nuestros pitchers en la temporada</p>
+              <p className="text-muted-foreground">Nuestros pitchers · {data.seasonLabel}</p>
             </div>
           </div>
+          <div className="flex flex-wrap items-center gap-3">
+          <SeasonSelect seasons={data.seasons} season={data.season} basePath="/stats/pitchers" />
           <Button asChild variant="outline" className="gap-2">
-            <Link href="/stats">
+            <Link href={`/stats?temporada=${data.season}`}>
               <ArrowLeft className="h-4 w-4" />
               Estadísticas de bateo
             </Link>
           </Button>
+          </div>
         </div>
 
         {season.length === 0 ? (
@@ -119,7 +119,7 @@ export default async function PitchersStatsPage() {
             {/* Tabla de la temporada */}
             <Card className="shadow-xl">
               <CardHeader>
-                <CardTitle className="text-2xl">Temporada</CardTitle>
+                <CardTitle className="text-2xl">{data.seasonLabel}</CardTitle>
                 <CardDescription>Ordenados por entradas lanzadas</CardDescription>
               </CardHeader>
               <CardContent className="overflow-x-auto">

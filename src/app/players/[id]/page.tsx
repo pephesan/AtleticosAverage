@@ -1,7 +1,10 @@
 // src/app/players/[id]/page.tsx
-import { getGames, getPitchingEvents, getPlayerById, getPlayerStatsById } from '@/lib/supabase-queries';
-import { era, formatInnings, formatRate, seasonPitching, whip, type PitchingEvent } from '@/lib/pitching';
-import type { GameDB } from '@/types';
+import { getPlayerById } from '@/lib/supabase-queries';
+import { era, formatInnings, formatRate, seasonPitching, whip } from '@/lib/pitching';
+import { computeBattingStats } from '@/lib/batting';
+import { loadSeasonData } from '@/lib/season-data';
+import { formatAverage, hitStreak, lastGames, ops, playerAttendance, playerGameLog } from '@/lib/team-stats';
+import { SeasonSelect } from '@/components/SeasonSelect';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { secondaryPositions } from '@/lib/positions';
@@ -15,12 +18,15 @@ import { BaseballIcon, BatIcon } from '@/components/icons/baseball';
 
 export const dynamic = 'force-dynamic';
 
-export default async function PlayerDetailPage({ 
-  params 
-}: { 
-  params: Promise<{ id: string }> 
+export default async function PlayerDetailPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ id: string }>;
+  searchParams: Promise<{ temporada?: string }>;
 }) {
   const { id } = await params;
+  const { temporada } = await searchParams;
   
   // Rutas para agregar jugadores -> página pública de gestión
   if (id === 'new' || id === 'create' || id === 'add') {
@@ -29,17 +35,20 @@ export default async function PlayerDetailPage({
   
   const playerId = parseInt(id);
   
-  const player = await getPlayerById(playerId);
-  const stats = await getPlayerStatsById(playerId);
-  const [pitchingEvents, games] = await Promise.all([
-    getPitchingEvents() as Promise<PitchingEvent[]>,
-    getGames() as Promise<GameDB[]>,
-  ]);
-  const pitching = seasonPitching(pitchingEvents, games).find((s) => s.playerId === playerId);
+  const [player, data] = await Promise.all([getPlayerById(playerId), loadSeasonData(temporada)]);
 
   if (!player) {
     notFound();
   }
+
+  // Todo de la temporada elegida, calculado desde las jugadas
+  const ownAtBats = data.atBats.filter((ab) => ab.player_id === playerId);
+  const stats = ownAtBats.length > 0 ? computeBattingStats(ownAtBats) : null;
+  const pitching = seasonPitching(data.pitching, data.games).find((s) => s.playerId === playerId);
+  const log = playerGameLog(playerId, data.games, data.atBats);
+  const recent = lastGames(playerId, log, data.atBats, 5);
+  const streak = hitStreak(log);
+  const attendance = playerAttendance(playerId, data.attendance);
 
   return (
     <div className="min-h-screen">
@@ -87,6 +96,60 @@ export default async function PlayerDetailPage({
           </div>
         </div>
 
+        {/* Temporada */}
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <p className="font-display text-sm font-semibold uppercase tracking-wider text-muted-foreground">{data.seasonLabel}</p>
+          <SeasonSelect seasons={data.seasons} season={data.season} basePath={`/players/${playerId}`} />
+        </div>
+
+        {/* Últimos juegos, racha y asistencia */}
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+          <Card className="border-0 bg-card shadow-xl md:col-span-2">
+            <CardHeader className="pb-2">
+              <CardTitle className="text-xl">Últimos {recent.games || 5} juegos</CardTitle>
+              <CardDescription>Cómo viene bateando</CardDescription>
+            </CardHeader>
+            <CardContent>
+              {recent.games === 0 ? (
+                <p className="text-sm text-muted-foreground">Todavía no batea en esta temporada.</p>
+              ) : (
+                <div className="grid grid-cols-3 gap-3 text-center sm:grid-cols-5">
+                  {[
+                    ['AVG', formatAverage(recent.stats.batting_average)],
+                    ['H-VB', `${recent.stats.hits}-${recent.stats.at_bats}`],
+                    ['HR', recent.stats.home_runs],
+                    ['CI', recent.stats.rbi],
+                    ['Racha de hit', streak > 0 ? `${streak} ${streak === 1 ? 'juego' : 'juegos'}` : '-'],
+                  ].map(([label, value]) => (
+                    <div key={label} className="rounded-lg bg-muted p-3">
+                      <p className="font-scoreboard text-xl">{value}</p>
+                      <p className="text-xs uppercase tracking-wider text-muted-foreground">{label}</p>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </CardContent>
+          </Card>
+          <Card className="border-0 bg-card shadow-xl">
+            <CardHeader className="pb-2">
+              <CardTitle className="text-xl">Asistencia</CardTitle>
+              <CardDescription>De los juegos en que se pasó lista</CardDescription>
+            </CardHeader>
+            <CardContent>
+              {attendance.pct === null ? (
+                <p className="text-sm text-muted-foreground">Aún no se ha pasado lista en esta temporada.</p>
+              ) : (
+                <>
+                  <p className="font-scoreboard text-4xl">{Math.round(attendance.pct * 100)}%</p>
+                  <p className="text-sm text-muted-foreground">
+                    Vino a {attendance.attended} de {attendance.games} · llegó temprano {attendance.early}
+                  </p>
+                </>
+              )}
+            </CardContent>
+          </Card>
+        </div>
+
         {/* Pitcheo, si ha lanzado */}
         {pitching && (
           <Card className="border-0 shadow-xl bg-card">
@@ -97,7 +160,7 @@ export default async function PlayerDetailPage({
                   <CardDescription>Temporada como pitcher</CardDescription>
                 </div>
                 <Button asChild variant="outline" size="sm">
-                  <Link href="/stats/pitchers">Ver todos los pitchers</Link>
+                  <Link href={`/stats/pitchers?temporada=${data.season}`}>Ver todos los pitchers</Link>
                 </Button>
               </div>
             </CardHeader>
@@ -133,7 +196,7 @@ export default async function PlayerDetailPage({
                     <Target className="w-8 h-8 opacity-80" />
                   </div>
                   <p className="text-5xl font-black mb-1">
-                    .{(stats.batting_average * 1000).toFixed(0)}
+                    {formatAverage(stats.batting_average)}
                   </p>
                   <p className="text-scoreboard-muted font-medium">Promedio de Bateo</p>
                 </CardContent>
@@ -193,6 +256,7 @@ export default async function PlayerDetailPage({
                   <div className="grid grid-cols-2 gap-4">
                     <StatItem label="Juegos" value={stats.games_played} />
                     <StatItem label="Turnos al Bat" value={stats.at_bats} />
+                    <StatItem label="Carreras" value={stats.runs} />
                     <StatItem label="Hits" value={stats.hits} />
                     <StatItem label="Dobles" value={stats.doubles} />
                     <StatItem label="Triples" value={stats.triples} />
@@ -220,22 +284,22 @@ export default async function PlayerDetailPage({
                   <div className="grid grid-cols-2 gap-4">
                     <StatItem 
                       label="Promedio" 
-                      value={`.${(stats.batting_average * 1000).toFixed(0)}`}
+                      value={formatAverage(stats.batting_average)}
                       highlight
                     />
                     <StatItem 
                       label="OBP" 
-                      value={`.${((stats.obp || 0) * 1000).toFixed(0)}`}
+                      value={formatAverage(stats.on_base_percentage)}
                       highlight
                     />
                     <StatItem 
                       label="SLG" 
-                      value={`.${((stats.slg || 0) * 1000).toFixed(0)}`}
+                      value={formatAverage(stats.slugging_percentage)}
                       highlight
                     />
                     <StatItem 
                       label="OPS" 
-                      value={`.${(((stats.obp || 0) + (stats.slg || 0)) * 1000).toFixed(0)}`}
+                      value={formatAverage(ops(stats))}
                       highlight
                     />
                     <StatItem label="Walks" value={stats.walks} />
@@ -267,6 +331,55 @@ export default async function PlayerDetailPage({
               </Card>
             </div>
 
+            {/* Juego por juego */}
+            <Card className="border-0 shadow-xl bg-card">
+              <CardHeader>
+                <CardTitle className="text-2xl">Juego por juego</CardTitle>
+                <CardDescription>Del más reciente al más antiguo</CardDescription>
+              </CardHeader>
+              <CardContent className="overflow-x-auto">
+                <table className="w-full min-w-[620px] text-sm">
+                  <thead>
+                    <tr className="text-xs uppercase tracking-wider text-muted-foreground">
+                      <th className="pb-2 text-left font-medium">Fecha</th>
+                      <th className="pb-2 text-left font-medium">Rival</th>
+                      <th className="pb-2 text-center font-medium">Res.</th>
+                      {['H-VB', 'C', '2B', '3B', 'HR', 'CI', 'BB', 'K'].map((h) => (
+                        <th key={h} className="pb-2 text-center font-medium">
+                          {h}
+                        </th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {log.map(({ game, stats: line }) => (
+                      <tr key={game.id} className="border-t">
+                        <td className="py-2 whitespace-nowrap">
+                          {new Date(`${game.date}T00:00:00`).toLocaleDateString('es-MX', { day: 'numeric', month: 'short' })}
+                        </td>
+                        <td className="py-2">
+                          <Link href={`/games/${game.id}/scorecard`} className="font-semibold hover:text-primary hover:underline">
+                            {game.location === 'away' ? '@ ' : 'vs '}
+                            {game.opponent}
+                          </Link>
+                        </td>
+                        <td className="py-2 text-center font-scoreboard">
+                          {game.result ? `${game.result === 'T' ? 'E' : game.result === 'W' ? 'G' : 'P'} ${game.score_us}-${game.score_them}` : 'En curso'}
+                        </td>
+                        {[`${line.hits}-${line.at_bats}`, line.runs, line.doubles, line.triples, line.home_runs, line.rbi, line.walks, line.strikeouts].map(
+                          (v, i) => (
+                            <td key={i} className="py-2 text-center font-scoreboard">
+                              {v}
+                            </td>
+                          )
+                        )}
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </CardContent>
+            </Card>
+
             {/* Chart */}
             <PlayerStatsChart stats={stats} />
 
@@ -275,15 +388,11 @@ export default async function PlayerDetailPage({
           <Card className="border-0 shadow-xl bg-card backdrop-blur-xl">
             <CardContent className="py-16 text-center">
               <Award className="w-16 h-16 mx-auto text-muted-foreground mb-4" />
-              <h3 className="text-xl font-bold mb-2">Sin Estadísticas</h3>
-              <p className="text-muted-foreground mb-6">
-                Este jugador aún no tiene estadísticas registradas
+              <h3 className="text-xl font-bold mb-2">Sin turnos al bat</h3>
+              <p className="text-muted-foreground">
+                Todavía no batea en {data.season === 'todas' ? 'ningún juego' : `la temporada ${data.season}`}. Sus números
+                aparecen solos cuando se anotan sus turnos en el scorecard.
               </p>
-              <Button asChild size="lg" className="font-display uppercase tracking-wider">
-                <Link href={`/stats/add?player=${playerId}`}>
-                  + Agregar Estadísticas
-                </Link>
-              </Button>
             </CardContent>
           </Card>
         )}

@@ -5,7 +5,9 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
 import { PlayerStatsDB } from '@/types';
 
-export function PlayerStatsChart({ stats }: { stats: PlayerStatsDB }) {
+type ChartStats = Pick<PlayerStatsDB, 'hits' | 'doubles' | 'triples' | 'home_runs' | 'rbi' | 'walks' | 'strikeouts' | 'stolen_bases'>;
+
+export function PlayerStatsChart({ stats }: { stats: ChartStats }) {
   const playerChartData = [
     { stat: 'H', value: stats.hits },
     { stat: '2B', value: stats.doubles },
