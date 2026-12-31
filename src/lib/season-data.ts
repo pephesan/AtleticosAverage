@@ -4,6 +4,7 @@
 
 import { supabase } from '@/lib/supabase';
 import type { PitchingEvent } from '@/lib/pitching';
+import type { FieldingError } from '@/lib/defense';
 import type { SeasonAtBat, SeasonAttendance, SeasonGame } from '@/lib/team-stats';
 import type { PlayerDB } from '@/types';
 
@@ -24,6 +25,8 @@ export interface SeasonData {
   atBats: SeasonAtBat[];
   pitching: PitchingEvent[];
   attendance: SeasonAttendance[];
+  /** Errores de nuestra defensa */
+  fieldingErrors: FieldingError[];
 }
 
 async function rows<T>(query: PromiseLike<{ data: T[] | null; error: { message: string } | null }>, label: string) {
@@ -40,7 +43,7 @@ async function rows<T>(query: PromiseLike<{ data: T[] | null; error: { message: 
  * existe, se usa la temporada más reciente.
  */
 export async function loadSeasonData(requested?: string | null): Promise<SeasonData> {
-  const [players, games, atBats, pitching, attendance] = await Promise.all([
+  const [players, games, atBats, pitching, attendance, fieldingErrors] = await Promise.all([
     rows<PlayerDB>(supabase.from('players').select('*').order('number'), 'jugadores'),
     rows<SeasonGame>(
       supabase
@@ -55,6 +58,7 @@ export async function loadSeasonData(requested?: string | null): Promise<SeasonD
     ),
     rows<PitchingEvent>(supabase.from('pitching_events').select('id, game_id, player_id, inning, event').order('id'), 'pitcheo'),
     rows<SeasonAttendance>(supabase.from('game_attendance').select('game_id, player_id, early'), 'asistencia'),
+    rows<FieldingError>(supabase.from('fielding_errors').select('id, game_id, player_id, inning, position'), 'errores'),
   ]);
 
   const currentYear = String(new Date().getFullYear());
@@ -74,5 +78,6 @@ export async function loadSeasonData(requested?: string | null): Promise<SeasonD
     atBats: atBats.filter((ab) => ids.has(ab.game_id)),
     pitching: pitching.filter((e) => ids.has(e.game_id)),
     attendance: attendance.filter((a) => ids.has(a.game_id)),
+    fieldingErrors: fieldingErrors.filter((e) => ids.has(e.game_id)),
   };
 }

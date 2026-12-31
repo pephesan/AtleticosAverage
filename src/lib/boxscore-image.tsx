@@ -38,10 +38,12 @@ export interface BoxScoreData {
   players: { id: number; name: string; number: number }[];
   /** URL o data URI del logo */
   logo: string;
+  /** Errores de nuestra defensa */
+  errors?: number;
 }
 
 /** Dibuja la imagen del box score (separado de la carga para poder probarlo) */
-export function renderBoxScore({ game, atBats, pitching, players, logo }: BoxScoreData) {
+export function renderBoxScore({ game, atBats, pitching, players, logo, errors = 0 }: BoxScoreData) {
   const playerOf = (pid: number) => players.find((p) => p.id === pid);
 
   const weBatFirst = game.location === 'away';
@@ -147,7 +149,7 @@ export function renderBoxScore({ game, atBats, pitching, players, logo }: BoxSco
           }}
         >
           <div style={{ display: 'flex', color: C.muted, fontSize: 22 }}>
-            <div style={cell(240, 'left')}>EQUIPO</div>
+            <div style={cell(200, 'left')}>EQUIPO</div>
             {board.us.runs.map((_, i) => (
               <div key={i} style={cell(52)}>
                 {i + 1}
@@ -155,10 +157,11 @@ export function renderBoxScore({ game, atBats, pitching, players, logo }: BoxSco
             ))}
             <div style={cell(64)}>C</div>
             <div style={cell(64)}>H</div>
+            <div style={cell(64)}>E</div>
           </div>
           {teams.map((t) => (
             <div key={t.name} style={{ display: 'flex', marginTop: 8, fontSize: 30, color: t.ours ? C.gold : C.text }}>
-              <div style={{ ...cell(240, 'left'), overflow: 'hidden' }}>{t.name.slice(0, 13)}</div>
+              <div style={{ ...cell(200, 'left'), overflow: 'hidden' }}>{t.name.slice(0, 11)}</div>
               {t.row.runs.map((r, i) => (
                 <div key={i} style={{ ...cell(52), color: C.text }}>
                   {r === null ? '' : String(r)}
@@ -166,6 +169,7 @@ export function renderBoxScore({ game, atBats, pitching, players, logo }: BoxSco
               ))}
               <div style={{ ...cell(64), fontWeight: 700 }}>{t.runs}</div>
               <div style={{ ...cell(64), color: C.text }}>{t.ours || pitching.length > 0 ? t.row.hits : '-'}</div>
+              <div style={{ ...cell(64), color: C.text }}>{t.ours ? String(errors) : '-'}</div>
             </div>
           ))}
         </div>
@@ -225,7 +229,7 @@ export function renderBoxScore({ game, atBats, pitching, players, logo }: BoxSco
         )}
 
         <div style={{ display: 'flex', marginTop: 18, fontSize: 20, color: C.muted }}>
-          VB veces al bat · C carreras · H hits · CI impulsadas · IP entradas lanzadas · G/P ganador y perdedor
+          VB veces al bat · C carreras · H hits · E errores · CI impulsadas · IP entradas · G/P decisión
         </div>
       </div>
     ),

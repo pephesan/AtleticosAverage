@@ -10,7 +10,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
   const { id } = await params;
   const gameId = parseInt(id, 10);
 
-  const [gameRes, atBatsRes, pitchingRes, playersRes] = await Promise.all([
+  const [gameRes, atBatsRes, pitchingRes, playersRes, errorsRes] = await Promise.all([
     supabase.from('games').select('*').eq('id', gameId).maybeSingle(),
     supabase
       .from('at_bats')
@@ -19,6 +19,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
       .order('id'),
     supabase.from('pitching_events').select('id, game_id, player_id, inning, event').eq('game_id', gameId).order('id'),
     supabase.from('players').select('id, name, number'),
+    supabase.from('fielding_errors').select('id').eq('game_id', gameId),
   ]);
 
   const game = gameRes.data;
@@ -31,6 +32,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
     pitching: (pitchingRes.data ?? []) as PitchingEvent[],
     players: playersRes.data ?? [],
     logo,
+    errors: errorsRes.data?.length ?? 0,
   });
 }
 
