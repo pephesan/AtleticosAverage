@@ -46,9 +46,6 @@ export async function getPlayerStats() {
   return data || [];
 }
 
-const playerStats = await getPlayerStats();
-console.log('📊 Player Stats:', playerStats);
-
 // Obtener estadísticas de un jugador específico
 export async function getPlayerStatsById(playerId: number) {
   const { data, error } = await supabase

@@ -37,6 +37,7 @@ vi.mock('../supabase', () => ({ supabase: db.supabase }));
 const store = new Map<string, string>();
 vi.stubGlobal('localStorage', { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => void store.set(k, v) });
 vi.stubGlobal('window', { addEventListener: () => undefined });
+vi.stubGlobal('navigator', { onLine: true });
 
 const queue = await import('../offline-queue');
 

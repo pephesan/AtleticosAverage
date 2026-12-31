@@ -109,28 +109,50 @@ function remap(ops: QueueOp[], from: number, to: number): QueueOp[] {
   });
 }
 
+/**
+ * Quita de la cola la operación que se acaba de subir. Se lee la cola otra vez
+ * (y no una copia de antes) porque mientras se subía pudieron anotar más
+ * jugadas, corregir la que se estaba subiendo o borrarla.
+ */
+function settle(op: QueueOp, saved: Row | null): QueueOp[] {
+  const current = read();
+  if (op.kind !== 'insert') return current.slice(1);
+
+  const index = current.findIndex((o) => o.kind === 'insert' && o.row.id === op.row.id);
+  if (index === -1) {
+    // La borraron mientras se subía: también hay que borrarla de la base
+    return saved ? [{ kind: 'delete', table: op.table, id: saved.id }, ...current] : current;
+  }
+  const latest = current[index] as Extract<QueueOp, { kind: 'insert' }>;
+  let rest = [...current.slice(0, index), ...current.slice(index + 1)];
+  // La corrigieron mientras se subía: se manda la corrección después
+  const patch = Object.fromEntries(
+    Object.entries(latest.row).filter(([key, value]) => key !== 'id' && JSON.stringify(value) !== JSON.stringify(op.row[key]))
+  );
+  if (Object.keys(patch).length > 0) rest = [{ kind: 'update', table: op.table, id: op.row.id, patch }, ...rest];
+  return saved && isTempId(op.row.id) ? remap(rest, op.row.id, saved.id) : rest;
+}
+
 /** Sube lo pendiente, en orden. Se detiene en el primer fallo para no desordenar. */
 export async function flushOutbox(): Promise<boolean> {
   if (flushing) return false;
-  let ops = read();
-  if (ops.length === 0) return true;
+  if (read().length === 0) return true;
   flushing = true;
+  // El aviso de un cambio descartado se queda hasta la siguiente subida
+  lastError = null;
   notify();
   try {
-    while (ops.length > 0) {
-      const [op, ...rest] = ops;
+    for (let op = read()[0]; op; op = read()[0]) {
       try {
         const saved = await run(op);
-        ops = saved && op.kind === 'insert' && isTempId(op.row.id) ? remap(rest, op.row.id, saved.id) : rest;
-        lastError = null;
-        write(ops);
+        write(settle(op, saved));
       } catch (error) {
         if (isNetworkError(error)) return false;
         // La base lo rechazó (dato inválido): se descarta para no trabar la cola
         console.error('Se descartó un cambio que la base rechazó:', op, error);
         lastError = 'Un cambio no se pudo subir y se descartó. Revisa la última jugada.';
-        ops = rest;
-        write(ops);
+        const current = read();
+        write(op.kind === 'insert' ? current.filter((o) => !(o.kind === 'insert' && o.row.id === op.row.id)) : current.slice(1));
       }
     }
     return true;

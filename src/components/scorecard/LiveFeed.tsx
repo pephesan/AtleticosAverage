@@ -89,18 +89,28 @@ export function LiveFeed({
     }
   }, [atBats, pitching, players, opponent, enabled]);
 
-  // Cada aviso se va solo: primero se marca para salir y luego se quita
+  // Cada aviso se va solo: primero se desvanece y luego se quita. Cada uno
+  // tiene sus propios relojes, así ningún cambio de estado los cancela.
+  const timers = useRef<ReturnType<typeof setTimeout>[]>([]);
+  const scheduled = useRef(new Set<string>());
   useEffect(() => {
-    if (items.length === 0) return;
-    const oldest = items.find((i) => !i.leaving);
-    if (!oldest) return;
-    const leave = setTimeout(() => setItems((prev) => prev.map((i) => (i.key === oldest.key ? { ...i, leaving: true } : i))), SHOW_MS);
-    const remove = setTimeout(() => setItems((prev) => prev.filter((i) => i.key !== oldest.key)), SHOW_MS + 220);
-    return () => {
-      clearTimeout(leave);
-      clearTimeout(remove);
-    };
+    items.forEach((item, index) => {
+      if (scheduled.current.has(item.key)) return;
+      scheduled.current.add(item.key);
+      const showFor = SHOW_MS + index * 400; // si llegan juntos, se van escalonados
+      timers.current.push(
+        setTimeout(() => setItems((prev) => prev.map((i) => (i.key === item.key ? { ...i, leaving: true } : i))), showFor),
+        setTimeout(() => {
+          scheduled.current.delete(item.key);
+          setItems((prev) => prev.filter((i) => i.key !== item.key));
+        }, showFor + 220)
+      );
+    });
   }, [items]);
+  useEffect(() => {
+    const pending = timers.current;
+    return () => pending.forEach(clearTimeout);
+  }, []);
 
   if (items.length === 0) return null;
 
