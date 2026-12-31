@@ -21,6 +21,8 @@ import {
 } from '@/lib/supabase-queries';
 import { queuedDelete, queuedUpdate, subscribeOutbox, outboxState, withPending } from '@/lib/offline-queue';
 import { OfflineBanner } from './OfflineBanner';
+import { ShareLiveButton } from './ShareLiveButton';
+import { supabase } from '@/lib/supabase';
 import { currentOpponentInning, pitchersInOrder, pitchingLine, type PitchingEvent } from '@/lib/pitching';
 import type { AttendanceEntry, BattingStats } from '@/lib/auto-lineup';
 import { activePlayerAt, currentInning, decodeScored, isHit, runsInInning, totalRuns, type AtBat, type LineupEntry, type ScorePlayer, type Substitution } from '@/lib/scorecard';
@@ -188,16 +190,48 @@ export function ScorecardView({ gameId }: { gameId: string }) {
     });
   }, [loadData]);
 
-  // Marcador en vivo: quien solo está viendo recibe lo nuevo cada 20 segundos
-  // mientras el juego no termina (y solo si la pestaña está a la vista)
-  const live = !!game && game.result === null && (atBats.length > 0 || pitching.length > 0);
+  // Marcador en vivo: mientras el juego no termina, cada cambio que guarda el
+  // anotador llega al instante a quien está viendo (Supabase Realtime). Por si
+  // eso falla, quien solo ve también recarga cada 20 segundos.
+  const gameLoaded = !!game;
+  const gameOver = !!game && game.result !== null;
+  const live = gameLoaded && !gameOver && (atBats.length > 0 || pitching.length > 0);
+  const [realtime, setRealtime] = useState(false);
+  const [updatedAt, setUpdatedAt] = useState<Date | null>(null);
+
   useEffect(() => {
-    if (isAuthenticated || !live) return;
+    if (!gameLoaded || gameOver) return;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    // Agrupar ráfagas de cambios (una jugada puede tocar varias filas)
+    const refresh = () => {
+      clearTimeout(timer);
+      timer = setTimeout(() => {
+        void loadData().then(() => setUpdatedAt(new Date()));
+      }, 700);
+    };
+    const channel = supabase.channel(`juego-${id}`);
+    for (const table of ['at_bats', 'pitching_events', 'fielding_errors', 'player_substitutions', 'game_lineups']) {
+      channel.on('postgres_changes', { event: 'INSERT', schema: 'public', table, filter: `game_id=eq.${id}` }, refresh);
+      channel.on('postgres_changes', { event: 'UPDATE', schema: 'public', table, filter: `game_id=eq.${id}` }, refresh);
+      // Al borrar solo llega el id, sin el juego: se recarga igual (son pocos juegos a la vez)
+      channel.on('postgres_changes', { event: 'DELETE', schema: 'public', table }, refresh);
+    }
+    channel.on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'games', filter: `id=eq.${id}` }, refresh);
+    channel.subscribe((status) => setRealtime(status === 'SUBSCRIBED'));
+    return () => {
+      clearTimeout(timer);
+      setRealtime(false);
+      void supabase.removeChannel(channel);
+    };
+  }, [id, gameLoaded, gameOver, loadData]);
+
+  useEffect(() => {
+    if (isAuthenticated || !gameLoaded || gameOver) return;
     const timer = setInterval(() => {
-      if (document.visibilityState === 'visible') void loadData();
-    }, 20_000);
+      if (document.visibilityState === 'visible') void loadData().then(() => setUpdatedAt(new Date()));
+    }, realtime ? 30_000 : 20_000);
     return () => clearInterval(timer);
-  }, [isAuthenticated, live, loadData]);
+  }, [isAuthenticated, gameLoaded, gameOver, realtime, loadData]);
 
   // Confirmaciones del grupo: no son críticas, se cargan aparte
   useEffect(() => {
@@ -367,9 +401,17 @@ export function ScorecardView({ gameId }: { gameId: string }) {
 
         {game.result && !isAuthenticated && <ShareBoxScoreButton gameId={id} opponent={game.opponent} />}
 
+        {!game.result && !isAuthenticated && (live || realtime) && (
+          <p className="text-sm text-muted-foreground" aria-live="polite">
+            Se actualiza solo{realtime ? ' al instante' : ' cada 20 segundos'}
+            {updatedAt && ` · última jugada recibida ${updatedAt.toLocaleTimeString('es-MX', { hour: 'numeric', minute: '2-digit' })}`}
+          </p>
+        )}
+
         {isAuthenticated && lineup.length > 0 && !editingLineup && (
           <div className="flex flex-wrap gap-2">
             {game.result && <ShareBoxScoreButton gameId={id} opponent={game.opponent} />}
+            {!game.result && <ShareLiveButton gameId={id} opponent={game.opponent} />}
             <Button variant="outline" className="gap-2" onClick={() => setEditingLineup(true)}>
               <ListOrdered className="h-4 w-4" />
               Editar lineup
