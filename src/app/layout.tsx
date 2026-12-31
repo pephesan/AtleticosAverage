@@ -7,6 +7,7 @@ import { Navbar } from "@/components/Navbar";
 import { ThemeProvider } from "@/components/ThemeProvider";
 import { Analytics } from "./analytics";
 import { RegisterServiceWorker } from "@/components/RegisterServiceWorker";
+import { CelebrationLayer } from "@/components/Celebration";
 import { TEAM } from "@/lib/team";
 
 // Texto general
@@ -112,6 +113,7 @@ export default function RootLayout({
         </ThemeProvider>
         <Analytics />
         <RegisterServiceWorker />
+        <CelebrationLayer />
       </body>
     </html>
   );

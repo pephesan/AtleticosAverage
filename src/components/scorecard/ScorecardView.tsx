@@ -25,7 +25,7 @@ import { ShareLiveButton } from './ShareLiveButton';
 import { supabase } from '@/lib/supabase';
 import { currentOpponentInning, pitchersInOrder, pitchingLine, type PitchingEvent } from '@/lib/pitching';
 import type { AttendanceEntry, BattingStats } from '@/lib/auto-lineup';
-import { activePlayerAt, currentInning, decodeScored, isHit, runsInInning, totalRuns, type AtBat, type LineupEntry, type ScorePlayer, type Substitution } from '@/lib/scorecard';
+import { activePlayerAt, currentInning, decodeScored, getResultDef, isHit, runsInInning, totalRuns, type AtBat, type LineupEntry, type ScorePlayer, type Substitution } from '@/lib/scorecard';
 import { useAuth } from '@/hooks/useAuth';
 import { IconBadge } from '@/components/IconBadge';
 import { DiamondIcon } from '@/components/icons/baseball';
@@ -43,6 +43,8 @@ import { Linescore } from './Linescore';
 import { ShareBoxScoreButton } from './ShareBoxScoreButton';
 import { DefensePanel } from './DefensePanel';
 import { MvpCard } from './MvpCard';
+import { LiveDiamond } from './LiveDiamond';
+import { celebrate } from '@/components/Celebration';
 import type { FieldingError } from '@/lib/defense';
 
 interface Game {
@@ -232,6 +234,32 @@ export function ScorecardView({ gameId }: { gameId: string }) {
     }, realtime ? 30_000 : 20_000);
     return () => clearInterval(timer);
   }, [isAuthenticated, gameLoaded, gameOver, realtime, loadData]);
+
+  // Celebraciones: jonrón nuevo y victoria. No en la primera carga (solo lo que
+  // pasa mientras la página está abierta), y una sola vez por jugada aunque se
+  // recargue o la jugada cambie de id al subirse desde el celular.
+  const seenHomeRuns = useRef<Set<string> | null>(null);
+  const seenResult = useRef<string | null | undefined>(undefined);
+  useEffect(() => {
+    if (!game) return;
+    const hrKey = (ab: AtBat) => `${ab.player_id}:${ab.inning}:${ab.batting_order}`;
+    const homeRuns = atBats.filter((ab) => (getResultDef(ab.result_type)?.code ?? ab.result_type) === 'HR');
+    if (seenHomeRuns.current === null) {
+      seenHomeRuns.current = new Set(homeRuns.map(hrKey));
+    } else {
+      for (const ab of homeRuns) {
+        const key = hrKey(ab);
+        if (seenHomeRuns.current.has(key)) continue;
+        seenHomeRuns.current.add(key);
+        const p = ab.player ?? players.find((pl) => pl.id === ab.player_id);
+        celebrate({ kind: 'hr', title: '¡Jonrón!', subtitle: p ? `#${p.number} ${p.name}` : undefined });
+      }
+    }
+    if (seenResult.current !== undefined && seenResult.current === null && game.result === 'W') {
+      celebrate({ kind: 'win', title: '¡Ganamos!', subtitle: `${game.score_us} - ${game.score_them} vs ${game.opponent}` });
+    }
+    seenResult.current = game.result;
+  }, [game, atBats, players]);
 
   // Confirmaciones del grupo: no son críticas, se cargan aparte
   useEffect(() => {
@@ -423,6 +451,19 @@ export function ScorecardView({ gameId }: { gameId: string }) {
           </div>
         )}
       </div>
+
+      {!game.result && lineup.length > 0 && (
+        <LiveDiamond
+          atBats={atBats}
+          pitching={pitching}
+          lineup={lineup}
+          substitutions={substitutions}
+          players={players}
+          opponent={game.opponent}
+          weBatFirst={game.location === 'away'}
+          side={isAuthenticated ? side : undefined}
+        />
+      )}
 
       <Linescore
         atBats={atBats}

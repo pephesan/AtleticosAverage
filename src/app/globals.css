@@ -311,3 +311,129 @@
 @utility scoreboard-glow {
   text-shadow: 0 0 12px color-mix(in oklch, var(--scoreboard-foreground) 45%, transparent);
 }
+
+/* ===== Celebraciones y diamante en vivo =====
+   Curvas fuertes: ease-out para entradas, ease-in-out para movimiento. */
+:root {
+  --ease-out-strong: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-in-out-strong: cubic-bezier(0.77, 0, 0.175, 1);
+}
+
+/* Tarjeta grande de "¡JONRÓN!" / "¡GANAMOS!": entra desde un poco más chica,
+   nunca desde cero, y sale más rápido de lo que entra */
+@keyframes celebration-in {
+  from {
+    opacity: 0;
+    transform: translateY(12px) scale(0.92);
+    filter: blur(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+    filter: blur(0);
+  }
+}
+@keyframes celebration-out {
+  to {
+    opacity: 0;
+    transform: translateY(-8px) scale(0.98);
+  }
+}
+@keyframes celebration-shine {
+  from {
+    background-position: -150% 0;
+  }
+  to {
+    background-position: 250% 0;
+  }
+}
+.celebration-card {
+  animation: celebration-in 520ms var(--ease-out-strong) both;
+}
+.celebration-card[data-leaving='true'] {
+  animation: celebration-out 260ms var(--ease-out-strong) forwards;
+}
+.celebration-title {
+  background: linear-gradient(100deg, #f6d27a 20%, #fff8e1 40%, #f6d27a 60%) 0 0 / 200% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: celebration-shine 1600ms var(--ease-in-out-strong) 300ms 1 both;
+}
+
+/* Jugador del juego: se voltea como barajita al aparecer */
+@keyframes card-flip-in {
+  from {
+    opacity: 0;
+    transform: perspective(800px) rotateY(-80deg) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: perspective(800px) rotateY(0) scale(1);
+  }
+}
+.mvp-reveal {
+  animation: card-flip-in 700ms var(--ease-out-strong) 150ms both;
+  transform-origin: left center;
+}
+
+/* Diamante: las bases se encienden con un pequeño rebote de escala */
+.diamond-base {
+  transition:
+    fill 220ms ease,
+    stroke 220ms ease,
+    transform 320ms var(--ease-out-strong);
+  transform-box: fill-box;
+  transform-origin: center;
+}
+.diamond-base[data-on='true'] {
+  transform: scale(1.12);
+}
+.diamond-runner {
+  transition:
+    opacity 200ms ease,
+    transform 260ms var(--ease-out-strong);
+}
+.diamond-runner[data-on='false'] {
+  opacity: 0;
+  transform: translateY(4px);
+}
+.out-light {
+  transition:
+    background-color 200ms ease,
+    box-shadow 200ms ease,
+    transform 260ms var(--ease-out-strong);
+}
+.out-light[data-on='true'] {
+  transform: scale(1.08);
+}
+
+/* Menos movimiento: solo aparecer y desaparecer, sin desplazamientos ni giros */
+@media (prefers-reduced-motion: reduce) {
+  .celebration-card,
+  .celebration-card[data-leaving='true'],
+  .mvp-reveal {
+    animation: celebration-fade 200ms ease both;
+  }
+  .celebration-card[data-leaving='true'] {
+    animation-direction: reverse;
+  }
+  .celebration-title {
+    animation: none;
+  }
+  .diamond-base[data-on='true'],
+  .out-light[data-on='true'] {
+    transform: none;
+  }
+  .diamond-runner[data-on='false'] {
+    transform: none;
+  }
+}
+@keyframes celebration-fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
