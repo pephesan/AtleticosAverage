@@ -4,6 +4,7 @@
 import { linescore, type LinescoreRow, type SeasonAtBat } from '@/lib/team-stats';
 import type { PitchingEvent } from '@/lib/pitching';
 import { cn } from '@/lib/utils';
+import { FlipNumber } from '@/components/FlipNumber';
 
 export function Linescore({
   atBats,
@@ -60,7 +61,9 @@ export function Linescore({
                   {runs ?? ''}
                 </td>
               ))}
-              <td className="scoreboard-glow border-l border-scoreboard-line py-2 text-center text-xl">{row.totalRuns}</td>
+              <td className="scoreboard-glow border-l border-scoreboard-line py-2 text-center text-xl">
+                <FlipNumber value={row.totalRuns} />
+              </td>
               <td className="py-2 text-center text-lg">{ours || pitching.length > 0 ? row.hits : '-'}</td>
               {errors !== undefined && <td className="py-2 text-center text-lg">{ours ? errors : '-'}</td>}
             </tr>

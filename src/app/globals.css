@@ -437,3 +437,143 @@
     opacity: 1;
   }
 }
+
+/* Marcador: el número nuevo gira como tablilla */
+@keyframes flip-digit-in {
+  from {
+    opacity: 0;
+    transform: rotateX(-90deg);
+  }
+  to {
+    opacity: 1;
+    transform: rotateX(0);
+  }
+}
+.flip-digit {
+  animation: flip-digit-in 420ms var(--ease-out-strong) both;
+  transform-origin: 50% 60%;
+  backface-visibility: hidden;
+}
+
+/* Avisos de jugadas en vivo: entran desde abajo, salen más rápido */
+.feed-item {
+  transition:
+    opacity 220ms ease,
+    transform 300ms var(--ease-out-strong);
+  @starting-style {
+    opacity: 0;
+    transform: translateY(100%) scale(0.96);
+  }
+}
+.feed-item[data-leaving='true'] {
+  opacity: 0;
+  transform: translateY(8px) scale(0.98);
+  transition-duration: 200ms;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .flip-digit {
+    animation: celebration-fade 200ms ease both;
+  }
+  .feed-item,
+  .feed-item[data-leaving='true'] {
+    transform: none;
+    @starting-style {
+      transform: none;
+    }
+  }
+}
+
+/* Barajita del jugador: se voltea en 3D al tocarla */
+.trading-card {
+  perspective: 1200px;
+  transition: transform 160ms ease-out;
+}
+.trading-card:active {
+  transform: scale(0.98);
+}
+.trading-card-inner {
+  transform-style: preserve-3d;
+  transition: transform 650ms var(--ease-in-out-strong);
+}
+.trading-card[data-flipped='true'] .trading-card-inner {
+  transform: rotateY(180deg);
+}
+.trading-card-face {
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+.trading-card-back {
+  transform: rotateY(180deg);
+}
+@media (hover: hover) and (pointer: fine) {
+  .trading-card:hover .trading-card-inner {
+    filter: drop-shadow(0 18px 30px rgb(0 0 0 / 0.35));
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  /* Sin giro: cambia de cara con un desvanecido */
+  .trading-card-inner,
+  .trading-card[data-flipped='true'] .trading-card-inner {
+    transform: none;
+    transition: none;
+  }
+  .trading-card-back {
+    transform: none;
+    opacity: 0;
+    transition: opacity 200ms ease;
+  }
+  .trading-card[data-flipped='true'] .trading-card-back {
+    opacity: 1;
+  }
+}
+
+/* Cambio de página: entra suave, sin mover nada de lugar */
+@keyframes page-enter {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+.page-enter {
+  animation: page-enter 280ms var(--ease-out-strong) backwards;
+}
+
+/* Listas que entran escalonadas (30–60 ms entre cada una) */
+@keyframes stagger-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+.stagger > * {
+  animation: stagger-in 320ms var(--ease-out-strong) backwards;
+}
+.stagger > *:nth-child(2) { animation-delay: 50ms; }
+.stagger > *:nth-child(3) { animation-delay: 100ms; }
+.stagger > *:nth-child(4) { animation-delay: 150ms; }
+.stagger > *:nth-child(5) { animation-delay: 200ms; }
+.stagger > *:nth-child(6) { animation-delay: 240ms; }
+.stagger > *:nth-child(7) { animation-delay: 280ms; }
+.stagger > *:nth-child(n + 8) { animation-delay: 320ms; }
+
+/* Barra de líderes: se llena desde la izquierda */
+@keyframes leader-fill {
+  from {
+    transform: scaleX(0);
+  }
+}
+.leader-bar {
+  transform-origin: left center;
+  animation: leader-fill 700ms var(--ease-out-strong) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .page-enter,
+  .stagger > * {
+    animation: celebration-fade 200ms ease both;
+  }
+  .leader-bar {
+    animation: none;
+  }
+}

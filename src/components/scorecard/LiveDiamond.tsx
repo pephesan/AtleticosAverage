@@ -5,6 +5,7 @@ import { gameSituation, type GameSituation } from '@/lib/diamond';
 import { activePlayerAt, nextBattingOrder, totalRuns, type AtBat, type LineupEntry, type ScorePlayer, type Substitution } from '@/lib/scorecard';
 import { pitchingLine, type PitchingEvent } from '@/lib/pitching';
 import { cn } from '@/lib/utils';
+import { FlipNumber } from '@/components/FlipNumber';
 
 // Bases en coordenadas del dibujo (home abajo): 1ª derecha, 2ª arriba, 3ª izquierda
 const BASES = [
@@ -149,7 +150,7 @@ export function LiveDiamond({
                   <span className="truncate">{t.name}</span>
                   {t.batting && <span className="sr-only">(al bat)</span>}
                 </span>
-                <span className="font-scoreboard scoreboard-glow text-4xl leading-none">{t.runs}</span>
+                <FlipNumber value={t.runs} className="font-scoreboard scoreboard-glow text-4xl leading-none" />
               </div>
             ))}
           </div>
