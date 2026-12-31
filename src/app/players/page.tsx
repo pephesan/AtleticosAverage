@@ -1,5 +1,7 @@
 // src/app/players/page.tsx
-import { getPlayers, getPlayerStats } from '@/lib/supabase-queries';
+import { loadSeasonData } from '@/lib/season-data';
+import { battingByPlayer, formatAverage, teamSummary } from '@/lib/team-stats';
+import { qualifyingAtBats } from '@/lib/batting';
 import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { secondaryPositions } from '@/lib/positions';
@@ -14,16 +16,23 @@ import { BaseballIcon, BatIcon, HelmetIcon } from '@/components/icons/baseball';
 export const dynamic = 'force-dynamic';
 
 export default async function PlayersPage() {
-  const players = await getPlayers();
-  const playerStats = await getPlayerStats();
+  // Temporada más reciente, calculada desde las jugadas del scorecard
+  const data = await loadSeasonData();
+  const players = data.players;
+  const playerStats = battingByPlayer(
+    players.map((p) => p.id),
+    data.atBats
+  ).filter((s) => s.at_bats + s.walks > 0);
+  const team = teamSummary(data.games, data.atBats, data.pitching);
 
-  // Calcular stats del equipo
+  // Stats del equipo: promedio = hits totales / turnos totales
   const totalPlayers = players.length;
-  const avgBattingAvg = playerStats.length > 0 
-    ? playerStats.reduce((sum, s) => sum + s.batting_average, 0) / playerStats.length 
-    : 0;
-  const totalHomeRuns = playerStats.reduce((sum, s) => sum + s.home_runs, 0);
-  const topBatter = playerStats.sort((a, b) => b.batting_average - a.batting_average)[0];
+  const avgBattingAvg = team.batting.batting_average;
+  const totalHomeRuns = team.batting.home_runs;
+  const minAtBats = qualifyingAtBats(team.gamesPlayed);
+  const topBatter = [...playerStats]
+    .filter((s) => s.at_bats >= minAtBats)
+    .sort((a, b) => b.batting_average - a.batting_average)[0];
   const topBatterPlayer = players.find(p => p.id === topBatter?.player_id);
 
   return (
@@ -170,7 +179,7 @@ export default async function PlayersPage() {
                           <div className="grid grid-cols-3 gap-3 text-center">
                             <div>
                               <p className="text-2xl font-black text-primary">
-                                .{(stats.batting_average * 1000).toFixed(0)}
+                                {formatAverage(stats.batting_average)}
                               </p>
                               <p className="text-xs text-muted-foreground font-medium">AVG</p>
                             </div>

@@ -1,6 +1,7 @@
 // src/app/page.tsx
 import { qualifyingAtBats } from '@/lib/batting';
-import { getPlayers, getPlayerStats, getTeamStats, getGames } from '@/lib/supabase-queries';
+import { loadSeasonData } from '@/lib/season-data';
+import { battingByPlayer, teamSummary } from '@/lib/team-stats';
 import { Mascot } from '@/components/Mascot';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -9,7 +10,6 @@ import { ArrowRight, DollarSign, Star } from 'lucide-react';
 import { BaseballIcon, BatIcon, DiamondIcon, HelmetIcon } from '@/components/icons/baseball';
 import { TEAM } from '@/lib/team';
 import { cn } from '@/lib/utils';
-import type { GameDB } from '@/types';
 
 export const dynamic = 'force-dynamic';
 
@@ -48,18 +48,21 @@ function SectionHeader({
 }
 
 export default async function Home() {
-  const players = await getPlayers();
-  const playerStats = await getPlayerStats();
-  const teamStats = await getTeamStats();
-  const games: GameDB[] = await getGames();
-
-  if (!teamStats) {
-    return (
-      <div className="container mx-auto p-6">
-        <p>Error cargando datos del equipo</p>
-      </div>
-    );
-  }
+  // Temporada más reciente, calculada desde las jugadas del scorecard
+  const data = await loadSeasonData();
+  const players = data.players;
+  const games = data.games;
+  const team = teamSummary(data.games, data.atBats, data.pitching);
+  const playerStats = battingByPlayer(
+    players.map((p) => p.id),
+    data.atBats
+  ).filter((s) => s.at_bats + s.walks > 0);
+  const teamStats = {
+    wins: team.record.wins,
+    losses: team.record.losses,
+    games_played: team.gamesPlayed,
+    team_batting_average: team.batting.batting_average,
+  };
 
   // Juegos ya jugados, del más reciente al más antiguo
   const playedGames = games.filter((game) => game.result !== null);
@@ -75,7 +78,7 @@ export default async function Home() {
   const streakLabel = streakType ? `${streakCount}${streakType === 'T' ? 'E' : streakType}` : '—';
 
   // Año de la temporada: el del juego más reciente, o el actual si no hay juegos
-  const seasonYear = games[0]?.date?.slice(0, 4) ?? String(new Date().getFullYear());
+  const seasonYear = data.season;
 
   // Top 3 bateadores, con un mínimo de turnos para que un 1 de 1 no quede primero
   const minAtBats = qualifyingAtBats(teamStats.games_played);
