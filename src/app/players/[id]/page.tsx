@@ -1,5 +1,6 @@
 // src/app/players/[id]/page.tsx
 import { gameMvp } from '@/lib/awards';
+import { PlayerTradingCard } from '@/components/PlayerTradingCard';
 import { getPlayerById } from '@/lib/supabase-queries';
 import { era, formatInnings, formatRate, seasonPitching, whip } from '@/lib/pitching';
 import { computeBattingStats } from '@/lib/batting';
@@ -8,10 +9,9 @@ import { formatAverage, hitStreak, lastGames, ops, playerAttendance, playerGameL
 import { SeasonSelect } from '@/components/SeasonSelect';
 import { PlayerTrendChart } from '@/components/TrendCharts';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { Badge } from '@/components/ui/badge';
 import { secondaryPositions } from '@/lib/positions';
 import { Button } from '@/components/ui/button';
-import { ArrowLeft, Edit, TrendingUp, Target, Zap, Award } from 'lucide-react';
+import { ArrowLeft, TrendingUp, Target, Zap, Award } from 'lucide-react';
 import Link from 'next/link';
 import { notFound, redirect } from 'next/navigation';
 import { PlayerStatsChart } from '@/components/PlayerStatsChart';
@@ -96,39 +96,31 @@ export default async function PlayerDetailPage({
           </Link>
         </Button>
 
-        {/* Player Header Card */}
-        <div className="relative overflow-hidden rounded-3xl field-texture border-4 border-leatherbluetext-field-foreground shadow-2xl">
-          <div className="absolute inset-0 bg-grid-white/[0.05] bg-[size:20px_20px]" />
-          
-          <div className="relative z-10">
-            <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
-              <div className="flex items-center gap-6">
-                {/* Player Number */}
-                <div className="w-28 h-28 rounded-3xl bg-white/20 backdrop-blur-sm flex items-center justify-center shadow-2xl">
-                  <span className="text-6xl font-black">{player.number}</span>
-                </div>
-
-                {/* Player Info */}
-                <div>
-                  <h1 className="text-4xl md:text-5xl font-black mb-2">{player.name}</h1>
-                  <div className="flex items-center gap-3">
-                    <Badge className="bg-white/20 backdrop-blur-sm border-0 text-white text-lg px-4 py-1">
-                      {player.position}
-                    </Badge>
-                    {secondaryPositions(player).length > 0 && (
-                      <span className="text-sm opacity-80">También juega {secondaryPositions(player).join(', ')}</span>
-                    )}
-                    {stats && stats.batting_average > 0.300 && (
-                      <Badge className="bg-gold text-gold-foreground border-0 text-lg px-4 py-1">
-                        ⭐ All-Star
-                      </Badge>
-                    )}
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
+        {/* Barajita del jugador */}
+        <PlayerTradingCard
+          name={player.name}
+          number={player.number}
+          position={player.position}
+          secondary={secondaryPositions(player)}
+          image={player.image}
+          seasonLabel={data.seasonLabel}
+          mvp={mvpGames.size}
+          allStar={!!stats && stats.batting_average > 0.3 && stats.at_bats >= 10}
+          stats={
+            stats && {
+              avg: formatAverage(stats.batting_average),
+              ops: formatAverage(ops(stats)),
+              games: stats.games_played,
+              atBats: stats.at_bats,
+              hits: stats.hits,
+              homeRuns: stats.home_runs,
+              rbi: stats.rbi,
+              runs: stats.runs,
+              stolenBases: stats.stolen_bases,
+              walks: stats.walks,
+            }
+          }
+        />
 
         {/* Temporada */}
         <div className="flex flex-wrap items-center justify-between gap-3">

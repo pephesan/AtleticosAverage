@@ -130,7 +130,7 @@ export default async function PlayersPage() {
         <PlayersSearch />
 
         {/* Players Grid */}
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
+        <div className="stagger grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
           {players.map((player) => {
             const stats = playerStats.find((s) => s.player_id === player.id);
             const isTopBatter = topBatter?.player_id === player.id;

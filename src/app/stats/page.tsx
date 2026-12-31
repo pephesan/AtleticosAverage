@@ -1,6 +1,7 @@
 // src/app/stats/page.tsx
 // Estadísticas de la temporada: equipo, líderes, tabla de bateo y récord
 // contra cada rival. Todo se calcula desde las jugadas del scorecard.
+import { CountUp } from '@/components/CountUp';
 import { errorsByPlayer } from '@/lib/defense';
 import { mvpCounts, seasonRecords } from '@/lib/awards';
 import Link from 'next/link';
@@ -48,10 +49,14 @@ function LeaderList({
   empty: string;
 }) {
   if (rows.length === 0) return <p className="py-8 text-center text-muted-foreground">{empty}</p>;
+  // La barra de cada líder se llena en proporción al primer lugar
+  const numeric = (s: BattingStats) => parseFloat(String(value(s))) || 0;
+  const best = Math.max(...rows.map(numeric), 0);
   return (
-    <div className="space-y-2">
+    <div className="stagger space-y-2">
       {rows.map((stat, index) => {
         const player = players.find((p) => p.id === stat.player_id);
+        const share = best > 0 ? numeric(stat) / best : 0;
         return (
           <Link key={stat.player_id} href={`/players/${stat.player_id}`} className="group block">
             <div className="flex items-center gap-4 rounded-xl border-2 border-transparent p-3 transition-colors hover:border-primary hover:bg-primary/10">
@@ -70,6 +75,12 @@ function LeaderList({
                 <div className="min-w-0">
                   <p className="truncate font-bold transition-colors group-hover:text-primary">{player?.name}</p>
                   <p className="text-sm text-muted-foreground">{player?.position}</p>
+                  <div className="mt-1.5 h-1.5 w-28 overflow-hidden rounded-full bg-muted sm:w-40" aria-hidden>
+                    <div
+                      className="leader-bar h-full rounded-full bg-primary"
+                      style={{ transform: `scaleX(${share})`, animationDelay: `${index * 60}ms` }}
+                    />
+                  </div>
                 </div>
               </div>
               <div className="shrink-0 text-right">
@@ -89,7 +100,9 @@ function TeamCard({ label, value, note }: { label: string; value: string; note?:
     <Card className="scoreboard-panel border-4 border-leather shadow-lg">
       <CardContent className="pt-6">
         <p className="font-display text-xs uppercase tracking-[0.3em] text-scoreboard-muted">{label}</p>
-        <p className="font-scoreboard scoreboard-glow mt-1 text-4xl">{value}</p>
+        <p className="font-scoreboard scoreboard-glow mt-1 text-4xl">
+          <CountUp value={value} />
+        </p>
         {note && <p className="mt-1 text-sm text-scoreboard-muted">{note}</p>}
       </CardContent>
     </Card>
@@ -162,7 +175,7 @@ export default async function StatsPage({ searchParams }: { searchParams: Promis
 
         {/* Equipo */}
         <section className="space-y-4">
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="stagger grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
             <TeamCard
               label="Récord"
               value={formatRecord(team.record)}

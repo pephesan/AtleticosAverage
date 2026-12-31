@@ -44,6 +44,7 @@ import { ShareBoxScoreButton } from './ShareBoxScoreButton';
 import { DefensePanel } from './DefensePanel';
 import { MvpCard } from './MvpCard';
 import { LiveDiamond } from './LiveDiamond';
+import { LiveFeed } from './LiveFeed';
 import { celebrate } from '@/components/Celebration';
 import type { FieldingError } from '@/lib/defense';
 
@@ -451,6 +452,8 @@ export function ScorecardView({ gameId }: { gameId: string }) {
           </div>
         )}
       </div>
+
+      <LiveFeed atBats={atBats} pitching={pitching} players={players} opponent={game.opponent} enabled={!isAuthenticated && !game.result} />
 
       {!game.result && lineup.length > 0 && (
         <LiveDiamond

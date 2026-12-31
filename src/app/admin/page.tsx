@@ -3,7 +3,7 @@ import Link from 'next/link';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
-import { Users, Calendar, BarChart3, Settings, Clock, AlertTriangle, Save } from 'lucide-react';
+import { Users, Calendar, BarChart3, Settings, Clock, AlertTriangle, Save, Download } from 'lucide-react';
 import { IconBadge } from '@/components/IconBadge';
 import { BatIcon, HelmetIcon } from '@/components/icons/baseball';
 
@@ -69,7 +69,7 @@ export default function AdminPage() {
         </Card>
 
         {/* Admin Sections Grid */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
           {adminSections.map((section) => {
             const Icon = section.icon;
             return (
@@ -97,6 +97,26 @@ export default function AdminPage() {
               </Link>
             );
           })}
+
+          {/* Respaldo: es una descarga, no una página */}
+          <a href="/admin/respaldo" download className="group">
+            <Card className="relative border-0 shadow-xl hover:shadow-2xl transition-all group-hover:scale-105 h-full bg-card backdrop-blur-xl">
+              <CardHeader>
+                <div className="w-16 h-16 rounded-full ring-4 ring-chalk bg-primary text-primary-foreground flex items-center justify-center mb-4 group-hover:scale-110 transition-transform">
+                  <Download className="w-8 h-8 text-white" />
+                </div>
+                <CardTitle className="text-2xl group-hover:text-primary transition-colors">Respaldo en Excel</CardTitle>
+                <CardDescription className="text-base">
+                  Descarga todo (jugadores, juegos, jugadas, pitcheo y pagos) por si algo se borra
+                </CardDescription>
+              </CardHeader>
+              <CardContent>
+                <Button className="w-full font-display uppercase tracking-wider text-white border-0" tabIndex={-1}>
+                  Descargar →
+                </Button>
+              </CardContent>
+            </Card>
+          </a>
         </div>
 
         {/* Quick Stats */}
