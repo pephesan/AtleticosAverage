@@ -5,7 +5,7 @@
 import { useMemo, useState } from 'react';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { addAtBat, deleteAtBat, updateAtBat } from '@/lib/supabase-queries';
+import { queuedDelete, queuedInsert, queuedUpdate } from '@/lib/offline-queue';
 import {
   activePlayerAt,
   currentInning,
@@ -108,7 +108,7 @@ export function LiveScoring({
     // ¿Este out cierra el inning en curso?
     const closesInning = !target && outs < 3 && outs + (getResultDef(values.code)?.outs ?? 0) >= 3;
     run(async () => {
-      await addAtBat({
+      await queuedInsert('at_bats', {
         game_id: gameId,
         player_id: batter.id,
         inning,
@@ -119,7 +119,7 @@ export function LiveScoring({
         stolen_base: false,
         notes: encodeScored(values.runnersScored),
       });
-      await Promise.all(values.runnersScored.map((id) => updateAtBat(id, { runs_scored: 1 })));
+      await Promise.all(values.runnersScored.map((id) => queuedUpdate('at_bats', id, { runs_scored: 1 })));
       // Después de anotar, vuelve al modo automático: siguiente bateador
       onTargetChange(null);
       if (closesInning) onSideRetired?.(inning);
@@ -129,17 +129,17 @@ export function LiveScoring({
   const undoLast = () => {
     if (!lastPlay) return;
     run(async () => {
-      await Promise.all(decodeScored(lastPlay.notes).map((id) => updateAtBat(id, { runs_scored: 0 })));
-      await deleteAtBat(lastPlay.id);
+      await Promise.all(decodeScored(lastPlay.notes).map((id) => queuedUpdate('at_bats', id, { runs_scored: 0 })));
+      await queuedDelete('at_bats', lastPlay.id);
       onTargetChange(null);
     }, `Se deshizo: ${playerName(lastPlay)} — ${describeResult(lastPlay.result_type)}`);
   };
 
   const markRunnerScored = (ab: AtBat) =>
-    run(() => updateAtBat(ab.id, { runs_scored: 1 }).then(() => undefined), `${playerName(ab)} anotó carrera`);
+    run(() => queuedUpdate('at_bats', ab.id, { runs_scored: 1 }), `${playerName(ab)} anotó carrera`);
 
   const markStolenBase = (ab: AtBat) =>
-    run(() => updateAtBat(ab.id, { stolen_base: true }).then(() => undefined), `${playerName(ab)} robó base`);
+    run(() => queuedUpdate('at_bats', ab.id, { stolen_base: true }), `${playerName(ab)} robó base`);
 
   const inningOver = outs >= 3;
   const previousInningEnded = !target && inning > 1 && atBats.length > 0 && outsInInning(atBats, inning - 1) >= 3 && !atBats.some((ab) => ab.inning === inning);

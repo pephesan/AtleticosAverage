@@ -8,6 +8,7 @@ import { setPlayerAttendance } from '@/lib/supabase-queries';
 import { attendanceStatus, type AttendanceEntry, type AttendanceStatus } from '@/lib/auto-lineup';
 import type { ScorePlayer } from '@/lib/scorecard';
 import { cn } from '@/lib/utils';
+import type { GameRsvp } from '@/lib/supabase-queries';
 import { Clock, UserCheck } from 'lucide-react';
 
 const STATUS_STYLE: Record<AttendanceStatus | 'absent', string> = {
@@ -22,6 +23,7 @@ export function AttendancePanel({
   attendance,
   onChange,
   lineupStarted,
+  rsvps = [],
 }: {
   gameId: number;
   players: ScorePlayer[];
@@ -29,13 +31,22 @@ export function AttendancePanel({
   onChange: (attendance: AttendanceEntry[]) => void;
   /** Con el lineup ya hecho, el que llega se marca de una vez como tarde */
   lineupStarted: boolean;
+  /** Quién confirmó desde el link del grupo */
+  rsvps?: GameRsvp[];
 }) {
   const [savingId, setSavingId] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const early = attendance.filter((a) => a.early).length;
   const late = attendance.length - early;
-  const sorted = [...players].sort((a, b) => a.number - b.number);
+  const rsvpOf = (id: number) => rsvps.find((r) => r.player_id === id)?.status ?? null;
+  // Primero los que confirmaron que van, luego sin respuesta, al final los que no van
+  const rsvpRank = (id: number) => {
+    const r = rsvpOf(id);
+    return r === 'yes' ? 0 : r === 'no' ? 2 : 1;
+  };
+  const sorted = [...players].sort((a, b) => rsvpRank(a.id) - rsvpRank(b.id) || a.number - b.number);
+  const confirmed = rsvps.filter((r) => r.status === 'yes').length;
 
   // Ciclo al tocar: no vino → temprano → tarde → no vino (al revés si ya empezó el juego)
   const nextStatus = (current: AttendanceStatus | null): AttendanceStatus | null => {
@@ -72,6 +83,7 @@ export function AttendancePanel({
       <p className="text-xs text-muted-foreground">
         Toca a cada jugador conforme llega: una vez <strong>temprano</strong> (entra al lineup inicial), otra vez{' '}
         <strong>tarde</strong> (banca), otra más para quitarlo.
+        {confirmed > 0 && ` Primero salen los ${confirmed} que confirmaron que venían.`}
       </p>
       <div className="flex flex-wrap gap-2">
         {sorted.map((p) => {
@@ -92,6 +104,8 @@ export function AttendancePanel({
               {status === 'late' && <Clock className="h-4 w-4 text-clay" />}
               <span className="font-scoreboard">#{p.number}</span>
               <span className={cn('font-semibold', !status && 'font-normal')}>{p.name}</span>
+              {!status && rsvpOf(p.id) === 'yes' && <span className="text-xs text-win">confirmó</span>}
+              {!status && rsvpOf(p.id) === 'no' && <span className="text-xs">dijo que no</span>}
             </button>
           );
         })}

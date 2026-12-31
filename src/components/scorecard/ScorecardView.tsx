@@ -15,11 +15,12 @@ import {
   getFieldingErrors,
   getPlayerStats,
   getSubstitutions,
-  deleteAtBat,
-  deletePitchingEvent,
   recalculateAllPlayerStats,
-  updateAtBat,
+  getGameRsvps,
+  type GameRsvp,
 } from '@/lib/supabase-queries';
+import { queuedDelete, queuedUpdate, subscribeOutbox, outboxState, withPending } from '@/lib/offline-queue';
+import { OfflineBanner } from './OfflineBanner';
 import { currentOpponentInning, pitchersInOrder, pitchingLine, type PitchingEvent } from '@/lib/pitching';
 import type { AttendanceEntry, BattingStats } from '@/lib/auto-lineup';
 import { activePlayerAt, currentInning, decodeScored, isHit, runsInInning, totalRuns, type AtBat, type LineupEntry, type ScorePlayer, type Substitution } from '@/lib/scorecard';
@@ -39,6 +40,7 @@ import { InningChangeDialog, halfOf, type HalfSummary } from './InningChangeDial
 import { Linescore } from './Linescore';
 import { ShareBoxScoreButton } from './ShareBoxScoreButton';
 import { DefensePanel } from './DefensePanel';
+import { MvpCard } from './MvpCard';
 import type { FieldingError } from '@/lib/defense';
 
 interface Game {
@@ -67,6 +69,7 @@ export function ScorecardView({ gameId }: { gameId: string }) {
   const [stats, setStats] = useState<BattingStats[]>([]);
   const [pitching, setPitching] = useState<PitchingEvent[]>([]);
   const [fieldingErrors, setFieldingErrors] = useState<FieldingError[]>([]);
+  const [rsvps, setRsvps] = useState<GameRsvp[]>([]);
   // Quién batea ahora: nosotros (anotar turnos) o el rival (anotar pitcheo)
   const [side, setSide] = useState<'us' | 'them'>('us');
   // Pantalla de cambio de entrada al tercer out
@@ -80,9 +83,25 @@ export function ScorecardView({ gameId }: { gameId: string }) {
   const [substitution, setSubstitution] = useState<{ battingOrder?: number; inning: number; playerInId?: number } | null>(null);
   const [finishing, setFinishing] = useState(false);
   const panelRef = useRef<HTMLDivElement>(null);
+  // Lo último que trajo la base: sin señal se muestra esto + lo pendiente
+  const serverRef = useRef<{ atBats: AtBat[]; pitching: PitchingEvent[]; errors: FieldingError[] } | null>(null);
+
+  const showWithPending = useCallback(
+    (server: { atBats: AtBat[]; pitching: PitchingEvent[]; errors: FieldingError[] }) => {
+      setAtBats(withPending('at_bats', id, server.atBats));
+      setPitching(withPending('pitching_events', id, server.pitching));
+      setFieldingErrors(withPending('fielding_errors', id, server.errors));
+    },
+    [id]
+  );
 
   // Recarga los datos sin mostrar la pantalla de carga (solo la primera vez)
   const loadData = useCallback(async () => {
+    // Sin señal: no se puede preguntar a la base, se muestra lo que ya había
+    if (serverRef.current && typeof navigator !== 'undefined' && !navigator.onLine) {
+      showWithPending(serverRef.current);
+      return;
+    }
     try {
       const [
         gameData,
@@ -106,23 +125,50 @@ export function ScorecardView({ gameId }: { gameId: string }) {
           getPitchingEvents(id),
           getFieldingErrors(id),
         ]);
-      setGame(gameData);
-      setLineup(lineupData as LineupEntry[]);
-      setAtBats(atBatsData as AtBat[]);
-      setPlayers(playersData as RosterPlayer[]);
-      setSubstitutions(substitutionsData as Substitution[]);
-      setAttendance(attendanceData as AttendanceEntry[]);
-      setStats(statsData as BattingStats[]);
-      setPitching(pitchingData as PitchingEvent[]);
-      setFieldingErrors(errorsData as FieldingError[]);
+      const cacheKey = `atleticos-scorecard-${id}`;
+      let bundle = {
+        game: gameData as Game | null,
+        lineup: lineupData as LineupEntry[],
+        atBats: atBatsData as AtBat[],
+        players: playersData as RosterPlayer[],
+        substitutions: substitutionsData as Substitution[],
+        attendance: attendanceData as AttendanceEntry[],
+        stats: statsData as BattingStats[],
+        pitching: pitchingData as PitchingEvent[],
+        errors: errorsData as FieldingError[],
+      };
+      if (gameData) {
+        // Copia en el celular para poder abrir el juego sin señal
+        try {
+          localStorage.setItem(cacheKey, JSON.stringify(bundle));
+        } catch {
+          // Sin espacio: no pasa nada, solo no habrá copia
+        }
+      } else {
+        // No llegó ni el juego: la conexión falló. No borrar lo que hay en pantalla
+        if (serverRef.current) {
+          showWithPending(serverRef.current);
+          return;
+        }
+        const cached = localStorage.getItem(cacheKey);
+        if (cached) bundle = JSON.parse(cached) as typeof bundle;
+      }
+      serverRef.current = { atBats: bundle.atBats, pitching: bundle.pitching, errors: bundle.errors };
+      setGame(bundle.game);
+      setLineup(bundle.lineup);
+      setPlayers(bundle.players);
+      setSubstitutions(bundle.substitutions);
+      setAttendance(bundle.attendance);
+      setStats(bundle.stats);
+      showWithPending(serverRef.current);
 
       // La primera vez, empezar con el equipo al que le toca batear.
       // El visitante batea primero en cada inning.
-      if (!sideChosen.current && gameData) {
+      if (!sideChosen.current && bundle.game) {
         sideChosen.current = true;
-        const ours = currentInning(atBatsData as AtBat[]);
-        const theirs = currentOpponentInning(pitchingData as PitchingEvent[]);
-        const weBatFirst = gameData.location === 'away';
+        const ours = currentInning(bundle.atBats);
+        const theirs = currentOpponentInning(bundle.pitching);
+        const weBatFirst = bundle.game.location === 'away';
         setSide(weBatFirst ? (ours <= theirs ? 'us' : 'them') : theirs <= ours ? 'them' : 'us');
       }
     } catch (error) {
@@ -130,6 +176,32 @@ export function ScorecardView({ gameId }: { gameId: string }) {
     } finally {
       setLoading(false);
     }
+  }, [id, showWithPending]);
+
+  // Cuando se termina de subir lo pendiente, recargar desde la base
+  useEffect(() => {
+    let pending = outboxState().pending;
+    return subscribeOutbox(() => {
+      const now = outboxState().pending;
+      if (now < pending && now === 0) void loadData();
+      pending = now;
+    });
+  }, [loadData]);
+
+  // Marcador en vivo: quien solo está viendo recibe lo nuevo cada 20 segundos
+  // mientras el juego no termina (y solo si la pestaña está a la vista)
+  const live = !!game && game.result === null && (atBats.length > 0 || pitching.length > 0);
+  useEffect(() => {
+    if (isAuthenticated || !live) return;
+    const timer = setInterval(() => {
+      if (document.visibilityState === 'visible') void loadData();
+    }, 20_000);
+    return () => clearInterval(timer);
+  }, [isAuthenticated, live, loadData]);
+
+  // Confirmaciones del grupo: no son críticas, se cargan aparte
+  useEffect(() => {
+    getGameRsvps(id).then(setRsvps);
   }, [id]);
 
   useEffect(() => {
@@ -212,14 +284,14 @@ export function ScorecardView({ gameId }: { gameId: string }) {
     if (end.side === 'them') {
       const last = pitching.filter((e) => e.inning === end.inning).sort((a, b) => b.id - a.id)[0];
       if (last) {
-        await deletePitchingEvent(last.id);
+        await queuedDelete('pitching_events', last.id);
         setPitching(pitching.filter((e) => e.id !== last.id));
       }
     } else {
       const last = atBats.filter((ab) => ab.inning === end.inning).sort((a, b) => b.id - a.id)[0];
       if (last) {
-        await Promise.all(decodeScored(last.notes).map((abId) => updateAtBat(abId, { runs_scored: 0 })));
-        await deleteAtBat(last.id);
+        await Promise.all(decodeScored(last.notes).map((abId) => queuedUpdate('at_bats', abId, { runs_scored: 0 })));
+        await queuedDelete('at_bats', last.id);
         await loadData();
       }
     }
@@ -231,6 +303,15 @@ export function ScorecardView({ gameId }: { gameId: string }) {
     setSide(halfEnd.side === 'us' ? 'them' : 'us');
     setHalfEnd(null);
     window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  // Para terminar el juego todo tiene que estar ya en la base
+  const startFinishing = () => {
+    if (outboxState().pending > 0) {
+      window.alert('Todavía hay jugadas guardadas solo en este celular. Espera a que se suban (necesitas señal) y luego termina el juego.');
+      return;
+    }
+    setFinishing(true);
   };
 
   const pickCell = (inning: number, battingOrder: number) => {
@@ -255,9 +336,17 @@ export function ScorecardView({ gameId }: { gameId: string }) {
               <DiamondIcon />
             </IconBadge>
             <div>
-              <h1 className="text-3xl font-black uppercase">
-                {game.location === 'away' ? '@ ' : 'vs '}
-                {game.opponent}
+              <h1 className="flex flex-wrap items-center gap-3 text-3xl font-black uppercase">
+                <span>
+                  {game.location === 'away' ? '@ ' : 'vs '}
+                  {game.opponent}
+                </span>
+                {live && (
+                  <span className="flex items-center gap-1.5 rounded-full bg-loss px-3 py-1 text-xs font-bold tracking-wider text-white">
+                    <span className="h-2 w-2 animate-pulse rounded-full bg-white" aria-hidden />
+                    En vivo
+                  </span>
+                )}
               </h1>
               <p className="capitalize text-muted-foreground">{gameDate}</p>
             </div>
@@ -285,7 +374,7 @@ export function ScorecardView({ gameId }: { gameId: string }) {
               <ListOrdered className="h-4 w-4" />
               Editar lineup
             </Button>
-            <Button className="gap-2 font-display uppercase tracking-wider" onClick={() => setFinishing(true)} disabled={atBats.length === 0}>
+            <Button className="gap-2 font-display uppercase tracking-wider" onClick={startFinishing} disabled={atBats.length === 0}>
               <Flag className="h-4 w-4" />
               Terminar juego
             </Button>
@@ -302,6 +391,8 @@ export function ScorecardView({ gameId }: { gameId: string }) {
         theirFinalRuns={game.score_them}
       />
 
+      {game.result && <MvpCard game={game} atBats={atBats} pitching={pitching} players={players} />}
+
       {showLineupBuilder ? (
         <LineupSelector
           gameId={id}
@@ -310,6 +401,7 @@ export function ScorecardView({ gameId }: { gameId: string }) {
           hasAtBats={atBats.length > 0}
           attendance={attendance}
           onAttendanceChange={setAttendance}
+          rsvps={rsvps}
           stats={stats}
           onSaved={async () => {
             await loadData();
@@ -352,6 +444,7 @@ export function ScorecardView({ gameId }: { gameId: string }) {
                   attendance={attendance}
                   onChange={setAttendance}
                   lineupStarted
+                  rsvps={rsvps}
                 />
               </div>
             </details>
@@ -386,6 +479,8 @@ export function ScorecardView({ gameId }: { gameId: string }) {
               </ol>
             </details>
           )}
+
+          {isAuthenticated && <OfflineBanner />}
 
           {isAuthenticated && (
             <div className="grid grid-cols-2 gap-1 rounded-lg bg-muted p-1" role="tablist" aria-label="Quién batea">
@@ -423,6 +518,7 @@ export function ScorecardView({ gameId }: { gameId: string }) {
               onChange={setPitching}
               onSideRetired={(inning) => setHalfEnd({ side: 'them', inning })}
               halfLabel={halfOf('them', weBatFirst) === 'alta' ? 'Alta' : 'Baja'}
+              gameDate={game.date}
             />
           )}
 
@@ -509,7 +605,7 @@ export function ScorecardView({ gameId }: { gameId: string }) {
           onUndo={() => undoHalfEnd(halfEnd)}
           onFinishGame={() => {
             setHalfEnd(null);
-            setFinishing(true);
+            startFinishing();
           }}
         />
       )}

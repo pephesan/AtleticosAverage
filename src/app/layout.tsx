@@ -1,11 +1,12 @@
 // src/app/layout.tsx
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Inter, Oswald, Share_Tech_Mono, Yellowtail } from "next/font/google";
 import Script from "next/script";
 import "./globals.css";
 import { Navbar } from "@/components/Navbar";
 import { ThemeProvider } from "@/components/ThemeProvider";
 import { Analytics } from "./analytics";
+import { RegisterServiceWorker } from "@/components/RegisterServiceWorker";
 import { TEAM } from "@/lib/team";
 
 // Texto general
@@ -41,6 +42,9 @@ export const metadata: Metadata = {
   },
   description: siteDescription,
   applicationName: TEAM.name,
+  // Instalada en iPhone: ícono y pantalla completa
+  appleWebApp: { capable: true, title: TEAM.shortName, statusBarStyle: 'default' },
+  icons: { apple: '/icons/apple-touch-icon.png' },
   openGraph: {
     type: 'website',
     locale: 'es_MX',
@@ -54,6 +58,10 @@ export const metadata: Metadata = {
     title: TEAM.name,
     description: siteDescription,
   },
+};
+
+export const viewport: Viewport = {
+  themeColor: '#0f2a20',
 };
 
 const GA_TRACKING_ID = process.env.NEXT_PUBLIC_GA_ID;
@@ -103,6 +111,7 @@ export default function RootLayout({
           </main>
         </ThemeProvider>
         <Analytics />
+        <RegisterServiceWorker />
       </body>
     </html>
   );

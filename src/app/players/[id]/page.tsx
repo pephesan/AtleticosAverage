@@ -1,4 +1,5 @@
 // src/app/players/[id]/page.tsx
+import { gameMvp } from '@/lib/awards';
 import { getPlayerById } from '@/lib/supabase-queries';
 import { era, formatInnings, formatRate, seasonPitching, whip } from '@/lib/pitching';
 import { computeBattingStats } from '@/lib/batting';
@@ -57,6 +58,11 @@ export default async function PlayerDetailPage({
   const recent = lastGames(playerId, log, data.atBats, 5);
   const streak = hitStreak(log);
   const attendance = playerAttendance(playerId, data.attendance);
+  const mvpGames = new Set(
+    data.games
+      .filter((g) => g.result !== null && gameMvp(g, data.atBats, data.pitching)?.playerId === playerId)
+      .map((g) => g.id)
+  );
   const ownErrors = data.fieldingErrors.filter((e) => e.player_id === playerId);
   const errorsInGame = (gameId: number) => ownErrors.filter((e) => e.game_id === gameId).length;
   const errorsByPosition = [...errorsByPlayerPosition(ownErrors)];
@@ -301,6 +307,7 @@ export default async function PlayerDetailPage({
                     <StatItem label="Juegos" value={stats.games_played} />
                     <StatItem label="Turnos al Bat" value={stats.at_bats} />
                     <StatItem label="Carreras" value={stats.runs} />
+                    <StatItem label="Jugador del juego" value={mvpGames.size} />
                     <StatItem label="Hits" value={stats.hits} />
                     <StatItem label="Dobles" value={stats.doubles} />
                     <StatItem label="Triples" value={stats.triples} />
@@ -422,6 +429,7 @@ export default async function PlayerDetailPage({
                         </td>
                         <td className="py-2 text-center font-scoreboard">
                           {game.result ? `${game.result === 'T' ? 'E' : game.result === 'W' ? 'G' : 'P'} ${game.score_us}-${game.score_them}` : 'En curso'}
+                          {mvpGames.has(game.id) && <span title="Jugador del juego"> 🏆</span>}
                         </td>
                         {[`${line.hits}-${line.at_bats}`, line.runs, line.doubles, line.triples, line.home_runs, line.rbi, line.walks, line.strikeouts, errorsInGame(game.id)].map(
                           (v, i) => (
