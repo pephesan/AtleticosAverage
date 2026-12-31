@@ -5,7 +5,7 @@
 import { useState } from 'react';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
-import { syncGameStatsToPlayerStats, updateGame } from '@/lib/supabase-queries';
+import { recalculateAllPlayerStats, updateGame } from '@/lib/supabase-queries';
 import { cn } from '@/lib/utils';
 import type { ScorePlayer } from '@/lib/scorecard';
 import { Chip, Stepper } from './controls';
@@ -60,7 +60,7 @@ export function FinishGameDialog({
         winning_pitcher_id: result === 'W' ? winner : null,
         losing_pitcher_id: result === 'L' ? loser : null,
       });
-      await syncGameStatsToPlayerStats(gameId);
+      await recalculateAllPlayerStats();
       await onSaved();
       onClose();
     } catch (e) {

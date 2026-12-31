@@ -9,6 +9,7 @@ import { Trophy, Target, Zap, Award, Crown, Plus } from 'lucide-react';
 import { TeamStatsChart } from '@/components/TeamStatsChart';
 import { IconBadge } from '@/components/IconBadge';
 import { BaseballIcon, BatIcon } from '@/components/icons/baseball';
+import { qualifyingAtBats } from '@/lib/batting';
 
 export const dynamic = 'force-dynamic';
 
@@ -21,8 +22,10 @@ export default async function StatsPage() {
     return <div>Error cargando datos</div>;
   }
 
-  // Rankings
-  const topBatters = playerStats
+  // Rankings. El de promedio pide un mínimo de turnos para que un 1 de 1 no quede primero.
+  const minAtBats = qualifyingAtBats(teamStats.games_played);
+  const qualifiedStats = playerStats.filter((s) => s.at_bats >= minAtBats);
+  const topBatters = [...qualifiedStats]
     .sort((a, b) => b.batting_average - a.batting_average)
     .slice(0, 10)
     .map((stat, index) => ({
@@ -31,7 +34,8 @@ export default async function StatsPage() {
       rank: index + 1
     }));
 
-  const topHomeRuns = playerStats
+  const topHomeRuns = [...playerStats]
+    .filter((s) => s.home_runs > 0)
     .sort((a, b) => b.home_runs - a.home_runs)
     .slice(0, 10)
     .map((stat, index) => ({
@@ -40,7 +44,8 @@ export default async function StatsPage() {
       rank: index + 1
     }));
 
-  const topRBI = playerStats
+  const topRBI = [...playerStats]
+    .filter((s) => s.rbi > 0)
     .sort((a, b) => b.rbi - a.rbi)
     .slice(0, 10)
     .map((stat, index) => ({
@@ -49,7 +54,8 @@ export default async function StatsPage() {
       rank: index + 1
     }));
 
-  const topStolenBases = playerStats
+  const topStolenBases = [...playerStats]
+    .filter((s) => s.stolen_bases > 0)
     .sort((a, b) => b.stolen_bases - a.stolen_bases)
     .slice(0, 10)
     .map((stat, index) => ({
@@ -130,7 +136,7 @@ export default async function StatsPage() {
         </div>
 
         {/* Charts */}
-        <TeamStatsChart playerStats={playerStats} players={players} />
+        <TeamStatsChart playerStats={qualifiedStats} players={players} />
 
         {/* Rankings Tabs */}
         <Card className="border-0 shadow-xl bg-card backdrop-blur-xl">
@@ -141,7 +147,9 @@ export default async function StatsPage() {
               </IconBadge>
               <div>
                 <CardTitle className="text-2xl">Rankings de Líderes</CardTitle>
-                <CardDescription>Top 10 jugadores por categoría</CardDescription>
+                <CardDescription>
+                  Top 10 por categoría. Para promedio se necesitan {minAtBats}+ turnos al bat (2 por juego del equipo).
+                </CardDescription>
               </div>
             </div>
           </CardHeader>

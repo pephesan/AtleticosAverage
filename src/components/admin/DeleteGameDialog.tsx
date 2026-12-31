@@ -47,7 +47,8 @@ export function DeleteGameDialog({ game }: { game: GameDB }) {
           <DialogTitle>¿Eliminar juego?</DialogTitle>
           <DialogDescription>
             Esta acción no se puede deshacer. Se eliminará el juego vs{' '}
-            <strong>{game.opponent}</strong> del {game.date}.
+            <strong>{game.opponent}</strong> del {game.date}, con sus jugadas, lineup y asistencia, y las estadísticas
+            de los jugadores se recalcularán sin ese juego.
           </DialogDescription>
         </DialogHeader>
         <DialogFooter>

@@ -1,4 +1,5 @@
 // src/app/page.tsx
+import { qualifyingAtBats } from '@/lib/batting';
 import { getPlayers, getPlayerStats, getTeamStats, getGames } from '@/lib/supabase-queries';
 import { Mascot } from '@/components/Mascot';
 import { Card, CardContent } from '@/components/ui/card';
@@ -73,8 +74,13 @@ export default async function Home() {
   }
   const streakLabel = streakType ? `${streakCount}${streakType === 'T' ? 'E' : streakType}` : '—';
 
-  // Top 3 bateadores
+  // Año de la temporada: el del juego más reciente, o el actual si no hay juegos
+  const seasonYear = games[0]?.date?.slice(0, 4) ?? String(new Date().getFullYear());
+
+  // Top 3 bateadores, con un mínimo de turnos para que un 1 de 1 no quede primero
+  const minAtBats = qualifyingAtBats(teamStats.games_played);
   const topBatters = [...playerStats]
+    .filter((stat) => stat.at_bats >= minAtBats)
     .sort((a, b) => b.batting_average - a.batting_average)
     .slice(0, 3)
     .map((stat) => ({ ...stat, player: players.find((p) => p.id === stat.player_id) }));
@@ -114,7 +120,7 @@ export default async function Home() {
             </span>
           </div>
           <span className="font-display text-sm uppercase tracking-[0.3em] text-scoreboard-muted">
-            Temporada 2026
+            Temporada {seasonYear}
           </span>
         </div>
 
@@ -181,7 +187,7 @@ export default async function Home() {
         <SectionHeader
           icon={<Star className="w-6 h-6" />}
           title="Top Bateadores"
-          description="Los mejores 3 promedios de la temporada"
+          description={`Los mejores 3 promedios de la temporada (${minAtBats}+ turnos al bat)`}
           action={
             <Button asChild variant="ghost" className="gap-2 font-display uppercase tracking-wider">
               <Link href="/players">
@@ -191,6 +197,11 @@ export default async function Home() {
             </Button>
           }
         />
+        {topBatters.length === 0 && (
+          <p className="rounded-lg border-2 border-dashed p-8 text-center text-muted-foreground">
+            Todavía nadie tiene los {minAtBats} turnos al bat necesarios para el ranking.
+          </p>
+        )}
         <div className="grid grid-cols-1 md:grid-cols-3 gap-8 px-2">
           {topBatters.map((batter, index) => (
             <Link

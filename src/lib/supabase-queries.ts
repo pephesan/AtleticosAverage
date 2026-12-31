@@ -1,5 +1,6 @@
 // src/lib/supabase-queries.ts
 import { supabase } from './supabase';
+import { computeBattingStats, type AtBatRow } from './batting';
 
 // ========== READ OPERATIONS ==========
 
@@ -116,18 +117,25 @@ export async function getTeamStats() {
     console.error('Error fetching player stats:', statsError);
   }
 
-  const totalRuns = playerStats?.reduce((sum, p) => sum + (p.rbi || 0), 0) || 0;
+  // Carreras del marcador de los juegos ya jugados (no la suma de impulsadas)
+  const played = games?.filter((g) => g.result !== null) ?? [];
+  const totalRuns = played.reduce((sum, g) => sum + (g.score_us || 0), 0);
+  const runsAllowed = played.reduce((sum, g) => sum + (g.score_them || 0), 0);
+
+  // Promedio del equipo: hits totales entre turnos totales (no el promedio de promedios)
   const totalHits = playerStats?.reduce((sum, p) => sum + (p.hits || 0), 0) || 0;
-  const avgBatting = playerStats && playerStats.length > 0
-    ? playerStats.reduce((sum, p) => sum + (p.batting_average || 0), 0) / playerStats.length
-    : 0;
+  const totalAtBats = playerStats?.reduce((sum, p) => sum + (p.at_bats || 0), 0) || 0;
+  const avgBatting = totalAtBats > 0 ? totalHits / totalAtBats : 0;
 
   return {
     wins,
     losses,
     ties,
+    games_played: played.length,
     total_runs: totalRuns,
+    runs_allowed: runsAllowed,
     total_hits: totalHits,
+    total_at_bats: totalAtBats,
     team_batting_average: avgBatting
   };
 }
@@ -376,13 +384,23 @@ export async function updateGame(
   return data;
 }
 
+// Borra el juego con sus jugadas, lineup y cambios, y recalcula las
+// estadísticas para que no queden números de ese juego.
 export async function deleteGame(id: number) {
+  // En orden: los cambios pueden apuntar a turnos y alineaciones
+  for (const table of ['player_substitutions', 'at_bats', 'pitching_events', 'game_lineups', 'game_attendance']) {
+    const { error } = await supabase.from(table).delete().eq('game_id', id);
+    if (error) throw error;
+  }
+
   const { error } = await supabase
     .from('games')
     .delete()
     .eq('id', id);
   
   if (error) throw error;
+
+  await recalculateAllPlayerStats();
 }
 
 // ========== FINANCE OPERATIONS ==========
@@ -772,169 +790,43 @@ export async function deleteSubstitution(id: number) {
 }
 
 
-// Calcular estadísticas de un jugador desde todos sus at_bats
-export async function calculatePlayerStatsFromScorecard(playerId: number, gameId?: number) {
-  // Si gameId está presente, solo calcular para ese juego
-  let query = supabase
-    .from('at_bats')
-    .select('*')
-    .eq('player_id', playerId);
-  
-  if (gameId) {
-    query = query.eq('game_id', gameId);
+// Recalcula las estadísticas de bateo de TODOS los jugadores desde los turnos
+// guardados. Los que ya no tienen turnos quedan en 0, así borrar un juego o
+// corregir una jugada nunca deja números viejos.
+export async function recalculateAllPlayerStats() {
+  const [atBatsResult, playersResult, statsResult] = await Promise.all([
+    supabase.from('at_bats').select('game_id, player_id, result_type, runs_scored, rbis, stolen_base'),
+    supabase.from('players').select('id'),
+    supabase.from('player_stats').select('id, player_id'),
+  ]);
+  for (const result of [atBatsResult, playersResult, statsResult]) {
+    if (result.error) throw result.error;
   }
 
-  const { data: atBats, error } = await query;
+  const atBats = (atBatsResult.data ?? []) as AtBatRow[];
+  const existing = new Map((statsResult.data ?? []).map((s) => [s.player_id, s.id]));
+  const syncedAt = new Date().toISOString();
 
-  if (error) {
-    console.error('Error fetching at bats for calculation:', error);
-    return null;
-  }
+  const results = await Promise.all(
+    (playersResult.data ?? []).map(({ id: playerId }) => {
+      const payload = {
+        player_id: playerId,
+        ...computeBattingStats(atBats.filter((ab) => ab.player_id === playerId)),
+        calculated_from_scorecard: true,
+        last_synced_at: syncedAt,
+      };
+      const statsId = existing.get(playerId);
+      return statsId
+        ? supabase.from('player_stats').update(payload).eq('id', statsId)
+        : supabase.from('player_stats').insert(payload);
+    })
+  );
+  const failed = results.find((r) => r.error);
+  if (failed?.error) throw failed.error;
 
-  if (!atBats || atBats.length === 0) {
-    return null;
-  }
-
-  // Calcular estadísticas
-  const hits = atBats.filter(ab => ['1B', '2B', '3B', 'HR'].includes(ab.result_type));
-  const singles = atBats.filter(ab => ab.result_type === '1B').length;
-  const doubles = atBats.filter(ab => ab.result_type === '2B').length;
-  const triples = atBats.filter(ab => ab.result_type === '3B').length;
-  const homeRuns = atBats.filter(ab => ab.result_type === 'HR').length;
-  const strikeouts = atBats.filter(ab => ab.result_type === 'K').length;
-  const walks = atBats.filter(ab => ab.result_type === 'BB').length;
-  const hitByPitch = atBats.filter(ab => ab.result_type === 'HBP').length;
-  const sacrifices = atBats.filter(ab => ab.result_type === 'SAC').length;
-
-  // Turnos oficiales: no incluyen bases por bolas, golpeados ni sacrificios
-  const atBatsCount = atBats.filter(ab => !['BB', 'HBP', 'SAC'].includes(ab.result_type)).length;
-  
-  const totalHits = hits.length;
-  const runs = atBats.reduce((sum, ab) => sum + (ab.runs_scored || 0), 0);
-  const rbis = atBats.reduce((sum, ab) => sum + (ab.rbis || 0), 0);
-  const stolenBases = atBats.filter(ab => ab.stolen_base).length;
-
-  // Calcular AVG
-  const avg = atBatsCount > 0 ? totalHits / atBatsCount : 0;
-
-  // Calcular OBP (On Base Percentage)
-  const plateAppearances = atBatsCount + walks + hitByPitch + sacrifices;
-  const obp = plateAppearances > 0 ? (totalHits + walks + hitByPitch) / plateAppearances : 0;
-
-  // Calcular SLG (Slugging)
-  const totalBases = singles + (doubles * 2) + (triples * 3) + (homeRuns * 4);
-  const slg = atBatsCount > 0 ? totalBases / atBatsCount : 0;
-
-  return {
-    player_id: playerId,
-    games_played: gameId ? 1 : [...new Set(atBats.map(ab => ab.game_id))].length,
-    at_bats: atBatsCount,
-    runs: runs,
-    hits: totalHits,
-    doubles: doubles,
-    triples: triples,
-    home_runs: homeRuns,
-    rbi: rbis,  // Usar 'rbi' (singular) para compatibilidad con la UI
-    rbis: rbis, // Mantener también 'rbis' (plural)
-    walks: walks,
-    strikeouts: strikeouts,
-    stolen_bases: stolenBases,
-    batting_average: parseFloat(avg.toFixed(3)), // Usar 'batting_average' para compatibilidad con la UI
-    avg: parseFloat(avg.toFixed(3)), // Mantener también 'avg'
-    obp: parseFloat(obp.toFixed(3)),
-    slg: parseFloat(slg.toFixed(3)),
-    on_base_percentage: parseFloat(obp.toFixed(3)),
-    slugging_percentage: parseFloat(slg.toFixed(3)),
-  };
+  return { success: true, playersUpdated: results.length };
 }
 
-// Sincronizar estadísticas de un juego completo
-export async function syncGameStatsToPlayerStats(gameId: number) {
-  const { data: atBats, error: atBatsError } = await supabase
-    .from('at_bats')
-    .select('player_id')
-    .eq('game_id', gameId);
-
-  if (atBatsError) throw atBatsError;
-
-  // Para cada jugador del juego se recalculan sus stats TOTALES (todos los juegos)
-  const uniquePlayerIds = [...new Set(atBats?.map(ab => ab.player_id) || [])];
-
-  for (const playerId of uniquePlayerIds) {
-    const stats = await calculatePlayerStatsFromScorecard(playerId);
-    if (!stats) continue;
-
-    const { data: existingStats } = await supabase
-      .from('player_stats')
-      .select('id')
-      .eq('player_id', playerId)
-      .maybeSingle();
-
-    const payload = {
-      ...stats,
-      calculated_from_scorecard: true,
-      last_synced_at: new Date().toISOString(),
-    };
-
-    const { error } = existingStats
-      ? await supabase.from('player_stats').update(payload).eq('id', existingStats.id)
-      : await supabase.from('player_stats').insert(payload);
-
-    if (error) throw error;
-  }
-
-  return { success: true, playersUpdated: uniquePlayerIds.length };
-}
-
-// Recalcular todas las estadísticas desde todos los juegos
-export async function recalculateAllStatsFromScorecard() {
-  try {
-    // Obtener todos los jugadores que tienen at_bats
-    const { data: atBats, error } = await supabase
-      .from('at_bats')
-      .select('player_id');
-
-    if (error) throw error;
-
-    const uniquePlayerIds = [...new Set(atBats?.map(ab => ab.player_id) || [])];
-
-    for (const playerId of uniquePlayerIds) {
-      const stats = await calculatePlayerStatsFromScorecard(playerId);
-      
-      if (!stats) continue;
-
-      const { data: existingStats } = await supabase
-        .from('player_stats')
-        .select('id')
-        .eq('player_id', playerId)
-        .single();
-
-      if (existingStats) {
-        await supabase
-          .from('player_stats')
-          .update({
-            ...stats,
-            calculated_from_scorecard: true,
-            last_synced_at: new Date().toISOString(),
-          })
-          .eq('id', existingStats.id);
-      } else {
-        await supabase
-          .from('player_stats')
-          .insert({
-            ...stats,
-            calculated_from_scorecard: true,
-            last_synced_at: new Date().toISOString(),
-          });
-      }
-    }
-
-    return { success: true, playersUpdated: uniquePlayerIds.length };
-  } catch (error) {
-    console.error('Error recalculating all stats:', error);
-    throw error;
-  }
-}
 // ===== ASISTENCIA =====
 // Quién vino a cada juego y si llegó temprano (lineup inicial) o tarde (banca)
 
