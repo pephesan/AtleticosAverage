@@ -44,7 +44,7 @@ export const metadata: Metadata = {
   applicationName: TEAM.name,
   // Instalada en iPhone: ícono y pantalla completa
   appleWebApp: { capable: true, title: TEAM.shortName, statusBarStyle: 'default' },
-  icons: { apple: '/icons/apple-touch-icon.png' },
+  icons: { apple: '/icons/apple-touch-icon-v2.png' },
   openGraph: {
     type: 'website',
     locale: 'es_MX',
